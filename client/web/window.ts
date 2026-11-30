@@ -132,11 +132,6 @@ export function tagWindow(roots: DomElement[]) {
       const t = target(el);
       if (t) set(t, WIN, part);
     }
-  // Indent depth of changed-file rows, from Paseo's inline padding (12px a level); dom.ts re-tags a row whose padding changes.
-  for (const el of within(roots, INDENTED)) {
-    const depth = String(Math.round(parseFloat(el.style.getPropertyValue("padding-left")) / 12) || 0);
-    set(el, "data-cp-depth", depth);
-  }
   // Paseo draws the Changes branch row empty on a detached HEAD (no branch switcher, PR or git actions); with its rule gone it reads as a gap.
   for (const root of roots) {
     const repo = root.closest(REPO) ?? root.querySelector(REPO);
@@ -162,27 +157,15 @@ const TAB = 'button[data-testid^="workspace-tab-"]';
 const TAB_LABEL = `${TAB} > div > [dir]`;
 const DIFF_FILE = '[data-testid^="diff-tree-file-"]';
 const DIFF_FOLDER = '[data-testid^="diff-folder-"]';
-const INDENTED = `${DIFF_FILE}[data-testid$="-toggle"][style*="padding-left"], ${DIFF_FOLDER}[data-testid$="-toggle"] > div[style*="padding-left"]`;
 // Rules repeat a prefix over a list rather than end in a multi-part :is(), so the browser can file each under its attribute or tag.
 const each = (pre: string, list: string[], post = "") => list.map((s) => `${pre} ${s}${post}`).join(", ");
 const LEFT_EDGE = [`[${WIN}="left"]`, 'nav[data-testid="settings-sidebar"]'];
-const TREE_NAMES = ['[data-testid^="diff-tree-file-"][data-testid$="-name"]', '[data-testid^="diff-folder-"][data-testid$="-name"]', '[data-testid^="file-explorer-row-"][data-testid$="-name"]'];
-const ROW_HEIGHTS = ['[data-testid^="diff-tree-file-"][data-testid$="-toggle"]', '[data-testid^="diff-folder-"][data-testid$="-toggle"]', '[data-testid^="file-explorer-row-"][tabindex]:not([data-testid*="-context-menu"])'];
+const TREE_NAMES = ['[data-testid^="diff-tree-file-"][data-testid$="-name"]', '[data-testid^="diff-folder-"][data-testid$="-name"]', '[data-testid^="file-explorer-row-"][data-testid$="-name"]', '[data-testid^="file-filter-row-"][data-testid$="-name"]'];
+const ROW_HEIGHTS = ['[data-testid^="diff-tree-file-"][data-testid$="-toggle"]', '[data-testid^="diff-folder-"][data-testid$="-toggle"]', '[data-testid^="file-explorer-row-"][tabindex]:not([data-testid*="-context-menu"])', '[data-testid^="file-filter-row-"][tabindex]'];
 const LEFT_HANDLE = '[data-testid="left-sidebar-resize-handle"]';
 const EXPLORER_HANDLE = '[data-testid="workspace-explorer-sidebar-resize-handle"]';
 const EXPLORER_HIT = `${EXPLORER_HANDLE} > [role="separator"]`;
 const EXPLORER_HIGHLIGHT = '[data-testid="workspace-explorer-sidebar-resize-handle-highlight"]';
-
-// Indent guides: Paseo indents changed-file rows 12px a level with an inline padding (tagged as data-cp-depth); each ancestor level gets a
-// 1px line under its chevron.
-// Longhands, not the background shorthand, so Paseo's hover fill and the selected fill still show under the lines.
-const guides = (depth: number) => {
-  const lines = Array.from({ length: depth - 1 }, (_, k) => k);
-  return `background-image: ${lines.map(() => "linear-gradient(var(--cp-w-hair), var(--cp-w-hair))").join(", ")}; background-position: ${lines.map((k) => `${12 * (k + 1) + 7}px 0`).join(", ")}; background-size: 1px 100%; background-repeat: no-repeat;`;
-};
-const INDENT = Array.from({ length: 11 }, (_, i) => i + 2)
-  .map((depth) => `${W} [data-cp-depth="${depth}"] { ${guides(depth)} }`)
-  .join("\n");
 
 export const WINDOW_CSS = `
 ${W} {
@@ -226,7 +209,7 @@ ${W} ${TAB}[aria-selected="true"] > div > [dir] { color: var(--cp-w-strong) !imp
 ${W} ${TAB}[aria-selected="true"] + div stop { stop-color: var(--colors-surface1); }
 
 /* Explorer: the sidebar's color and rules; no rules between the branch row, "All changes" and the tree (the one under the tabs and the
-   one above Commits stay); a denser tree with indent guides, dimmer folders and status letters. */
+   one above Commits stay); a denser tree (Paseo draws its indent guides), dimmer folders and status letters. */
 ${W} [data-testid="workspace-explorer-sidebar"] { --colors-border: var(--cp-w-hair); }
 ${each(W, ['[data-testid="changes-repository-header"]', '[data-testid="changes-header"]', '[data-testid="files-pane-header"]'])} { border-bottom-color: transparent !important; }
 ${W} [data-testid="changes-repository-header"][data-cp-empty] { display: none !important; }
@@ -239,7 +222,8 @@ ${W} ${DIFF_FOLDER}[data-testid$="-stat"] > [dir] { color: var(--cp-w-faint) !im
 ${each(W, ROW_HEIGHTS)} { height: 26px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 ${W} ${DIFF_FILE}[data-testid$="-toggle"][aria-selected="true"] { background-color: var(--colors-surface-sidebar-selected) !important; border-radius: 6px; }
 ${W} ${DIFF_FILE}[data-testid$="-toggle"][aria-selected="true"] [data-testid$="-name"] { color: var(--cp-w-strong) !important; }
-${INDENT}
+/* Paseo's indent guides (0.18.2) in the sidebar's hairline color, like the rest of the explorer's rules. */
+${W} [data-testid="tree-indent-guide"] { background-color: var(--cp-w-hair) !important; }
 ${W} [data-cp-fs] > svg { display: none !important; }
 ${W} [data-cp-fs]::after { content: attr(data-cp-fs); display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 4px;
   font: 600 10px/1 var(--cp-mono, ui-monospace, monospace); color: var(--cp-fs); background-color: color-mix(in srgb, var(--cp-fs) 18%, transparent); }

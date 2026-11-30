@@ -21,33 +21,48 @@ export interface RailProvider {
 
 const MODEL_POP = `${POP}[${TAG}="models"]`;
 const THINKING_POP = `${POP}[${TAG}="thinking"]`;
-const BACK = '[data-testid="sheet-header-back"]';
+// Paseo 0.18.2's picker: a search header, then its provider rail (new chats only, hidden while searching) beside the open pane.
+const PICKER_ROOT = '[data-testid="model-picker"]';
+const PASEO_RAIL = '[data-testid="model-picker-rail"]';
+const PANE = '[data-testid="model-picker-list"]';
+const LIST = '[data-testid="model-picker-model-list"]';
+const SEARCH = '[data-testid="model-search-input"]';
 const SETTINGS = '[data-testid^="selector-header-settings-"]';
 const MODEL_ROW = '[data-testid^="model-row-"]';
 const HEADER = `${MODEL_POP} [data-cp-part="header"]`;
+// Every row of the model list: models, the older-models fold, profiles and Create profile.
+const ROWS = `:is(${MODEL_ROW}, [data-testid^="model-fold-"], [data-testid="model-profiles-empty"], [data-testid^="model-profile-row-"])`;
 // A choice in one of the composer's pickers (models, thinking, mode: the popovers tagged with TAG).
 const PICKER_ROW = `:is([data-combobox-option-index] > button, ${MODEL_ROW})`;
 const PICKER = `${POP}[${TAG}] ${PICKER_ROW}`;
 
+// The plugin's rail replaces Paseo's, which stays mounted (hidden) so the plugin's rail can drive it. Rows are inset 6px with a 2px gap, as
+// in the design, but keep Paseo's 36px pitch (34px + 2px): its list positions and scrolls them by that height.
 export const MODEL_SELECTOR_CSS = `
-${MODEL_POP} { width: 440px !important; min-width: 440px !important; max-width: 440px !important; display: grid !important; grid-template-columns: 172px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); border-radius: 12px !important; border-color: var(--cp-rule) !important; overflow: hidden !important; }
-${MODEL_POP} > div:first-child { display: contents !important; }
-${MODEL_POP} [data-cp-part="search"] { grid-column: 1 / -1; grid-row: 1; padding: 4px 12px !important; border-bottom: 1px solid var(--cp-rule) !important; }
-${HEADER} { grid-column: 2; grid-row: 2; padding: 10px 12px 6px 36px !important; }
-${HEADER} > :is(button, [data-cp-part="icon"]) { display: none !important; }
-${HEADER} > [data-cp-part="title"] { font-size: 13px !important; font-weight: 600 !important; color: var(--cp-fg) !important; }
-${HEADER} > [data-cp-part="title"]::after { content: attr(data-cp-count); margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--cp-muted); }
-${MODEL_POP} > div:nth-child(2) { grid-column: 2; grid-row: 3; min-height: 0 !important; }
-${MODEL_POP} [data-cp-part="model-list"], [data-cp-rail] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); padding-bottom: 14px !important; }
-${MODEL_POP} [data-cp-part="providers"] { display: none !important; }
-${MODEL_POP} :is([data-cp-part="rows"], [data-testid="model-profiles-empty"]) { margin: 0 6px 2px !important; border-radius: 6px !important; overflow: hidden !important; }
-${MODEL_POP} :is(${MODEL_ROW}, [data-testid="model-profiles-empty"]) { min-height: 28px !important; padding: 0 !important; justify-content: center !important; }
-${MODEL_POP} :is(${MODEL_ROW}, [data-testid="model-profiles-empty"]) > div { padding: 0 8px !important; gap: 8px !important; }
+${MODEL_POP} { width: 440px !important; min-width: 440px !important; max-width: 440px !important; display: grid !important; grid-template-columns: 172px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); border-radius: 12px !important; border-color: var(--cp-rule) !important; overflow: hidden !important; }
+${MODEL_POP} > div:first-child, ${MODEL_POP} ${PICKER_ROOT} { display: contents !important; }
+${MODEL_POP} [data-cp-part="search"] { grid-column: 1 / -1; grid-row: 1; }
+${MODEL_POP} [data-cp-part="body"] { grid-column: 2; grid-row: 2; min-width: 0 !important; min-height: 0 !important; }
+/* Search results span every provider, so the rail steps aside, as Paseo's own does. */
+${MODEL_POP}[data-cp-searching] [data-cp-rail] { display: none !important; }
+${MODEL_POP}[data-cp-searching] [data-cp-part="body"] { grid-column: 1 / -1; }
+${MODEL_POP} ${PASEO_RAIL} { display: none !important; }
+${HEADER} { padding-left: 14px !important; }
+${HEADER} > [data-cp-part="title"] { font-size: 12px !important; font-weight: 600 !important; color: var(--cp-fg) !important; }
+${HEADER} > [data-cp-part="title"]::after { content: attr(data-cp-count); margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--cp-muted); }
+${MODEL_POP} ${LIST}, [data-cp-rail] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
+[data-cp-rail] { padding-bottom: 14px !important; }
+${MODEL_POP} ${ROWS} { height: 34px !important; margin: 1px 6px !important; border-radius: 6px; }
+${MODEL_POP} ${ROWS} > div { padding: 0 6px 0 8px !important; gap: 8px !important; }
+${MODEL_POP} ${ROWS}:not(${MODEL_ROW}) > div > div:nth-child(2) > :first-child { font-size: 13px !important; }
+${MODEL_POP} ${ROWS}:not(${MODEL_ROW}) > div > div:nth-child(2) > :not(:first-child) { font-size: 12px !important; }
+/* Only the current model's name is at full strength. */
+${MODEL_POP} ${MODEL_ROW}:not([data-cp-picked]) [data-cp-part="model-text"] > div:first-child { color: color-mix(in srgb, var(--cp-fg) 80%, transparent) !important; }
 ${MODEL_POP} ${MODEL_ROW} > div > div:first-child { display: none !important; }
 ${MODEL_POP} ${MODEL_ROW} > div > div:nth-child(2) { flex: 1 1 auto !important; min-width: 0 !important; align-items: baseline !important; }
 ${MODEL_POP} [data-cp-part="model-text"] > div:last-child { min-width: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 ${MODEL_POP} ${MODEL_ROW} > div > div:last-child { display: contents !important; }
-${MODEL_POP} ${MODEL_ROW} > div > div:last-child > div:first-child { order: -1; width: 14px !important; }
+${MODEL_POP} ${MODEL_ROW} > div > div:last-child > div:first-child { order: -1; width: 16px !important; }
 ${MODEL_POP} ${MODEL_ROW} svg { stroke: var(--cp-accent) !important; }
 
 [data-cp-rail] { grid-column: 1; grid-row: 2 / 4; display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow-y: auto; min-height: 0; background: rgba(0, 0, 0, 0.14); border-right: 1px solid var(--cp-rule); }
@@ -95,7 +110,6 @@ ${THINKING_POP} button > div:nth-child(2) { flex: 1 1 auto !important; min-width
   ${SURFACE}, ${THINKING_POP}, ${MODEL_POP}, ${CTX}, [data-testid="turn-metrics-details"], [data-testid="chat-outline-preview"], ${PERMISSION}, ${QUESTION}, [data-cp-part="dialog"] { border-radius: 20px !important; corner-shape: squircle; }
   ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]) { border-radius: 16px !important; corner-shape: squircle; }
   ${PLAN} { border-radius: 24px !important; corner-shape: squircle; }
-  ${MODEL_POP} :is([data-cp-part="rows"], [data-testid="model-profiles-empty"]) { border-radius: 21px !important; corner-shape: squircle; }
 }
 `;
 
@@ -153,7 +167,7 @@ export function decoratePopovers(roots: DomElement[]) {
     else for (const pop of within([root], POP)) pops.add(pop);
   }
   for (const pop of pops) {
-    if (pop.querySelector('[data-testid="compact-model-list"], [data-testid="compact-provider-list"]')) {
+    if (pop.querySelector(PICKER_ROOT)) {
       pop.setAttribute(TAG, "models");
       decorateModels(pop);
     } else if (clickedThinking && Date.now() - clickedThinking.at < 2000) {
@@ -176,30 +190,39 @@ function markPicked(pop: DomElement) {
   }
 }
 
+/** Popovers that opened with Paseo's own rail: a new chat, which can switch provider. Searching unmounts that rail, so remember it. */
+const switchable = new WeakSet<DomElement>();
+
 /** The left provider rail, the model count and shorter descriptions. Paseo's own list still does the selecting. */
 function decorateModels(pop: DomElement) {
-  const current = pop.querySelector(SETTINGS)?.getAttribute("data-testid")?.slice("selector-header-settings-".length);
-  // Only a new chat can change provider: its selector has a provider list or a back button to one.
-  const canSwitch = !!pop.querySelector(`${BACK}, [data-testid="compact-provider-list"]`);
+  const root = pop.querySelector(PICKER_ROOT);
+  if (!root) return;
+  if (pop.querySelector(PASEO_RAIL)) switchable.add(pop);
+  const canSwitch = switchable.has(pop);
+  const searching = !!(pop.querySelector(SEARCH) as { value?: string } | null)?.value;
+  searching ? pop.setAttribute("data-cp-searching", "") : pop.removeAttribute("data-cp-searching");
+  // The open pane names its provider through its settings button; the Profiles pane has none.
+  const current = searching ? undefined : (pop.querySelector(SETTINGS)?.getAttribute("data-testid")?.slice("selector-header-settings-".length) ?? "profiles");
 
-  for (const el of Array.from(pop.firstElementChild?.children ?? [])) el.setAttribute("data-cp-part", el.querySelector("input") ? "search" : "header");
-  for (const el of Array.from(pop.querySelectorAll('[data-cp-part="header"] > div'))) if (el.querySelector(":scope > svg")) el.setAttribute("data-cp-part", "icon");
-  for (const el of Array.from(pop.querySelectorAll('[data-testid^="model-provider-"]'))) el.parentElement?.parentElement?.parentElement?.setAttribute("data-cp-part", "providers");
-  for (const el of Array.from(pop.querySelectorAll(MODEL_ROW))) el.parentElement?.setAttribute("data-cp-part", "rows");
-  pop.children[1]?.firstElementChild?.setAttribute("data-cp-part", "model-list");
-  // Counted while the search is empty, so a filtered list doesn't change the provider's total.
-  let title = pop.querySelector(SETTINGS);
-  while (title && title.parentElement?.getAttribute("data-cp-part") !== "header") title = title.parentElement;
-  title = title?.previousElementSibling ?? null;
+  root.firstElementChild?.setAttribute("data-cp-part", "search");
+  root.children[1]?.setAttribute("data-cp-part", "body");
+  const header = Array.from(pop.querySelector(PANE)?.children ?? []).find((el) => !el.matches(LIST) && el.querySelector(`${SETTINGS}, [data-testid="model-profiles-edit"]`));
+  header?.setAttribute("data-cp-part", "header");
+  const title = header?.firstElementChild;
   title?.setAttribute("data-cp-part", "title");
-  const count = pop.querySelectorAll(MODEL_ROW).length;
-  if (title && count && !(pop.querySelector("input") as { value?: string } | null)?.value) title.setAttribute("data-cp-count", count === 1 ? t("web.modelCountOne") : t("web.modelCount", { n: count }));
-  // "Opus 5.5 · Latest release" under "Opus 5.5": the name is already on the row.
-  for (const text of Array.from(pop.querySelectorAll(`${MODEL_ROW} > div > div:nth-child(2)`))) {
-    const [name, description] = Array.from(text.children);
-    const node = description?.firstChild;
-    const prefix = `${name?.textContent ?? ""} · `;
-    if (node?.nodeValue?.startsWith(prefix)) node.nodeValue = node.nodeValue.slice(prefix.length);
+  // Counted from the provider list, not the rows: Paseo's list mounts only what's in view and folds older models.
+  const count = railProviders.find((p) => p.id === current)?.models.length;
+  // Paseo reuses the title between panes, so a pane without a count (Profiles) drops the last one.
+  if (title && count) title.setAttribute("data-cp-count", count === 1 ? t("web.modelCountOne") : t("web.modelCount", { n: count }));
+  else title?.removeAttribute("data-cp-count");
+  // "Opus 5.5 · Latest release" under "Opus 5.5" (or "Claude · Opus 5.5 · …" in search results): the name is already on the row.
+  for (const text of Array.from(pop.querySelectorAll(`${MODEL_ROW} [data-cp-part="model-text"]`))) {
+    const name = text.firstElementChild?.textContent ?? "";
+    const node = text.children.length > 1 ? text.lastElementChild?.firstChild : undefined;
+    const value = node?.nodeValue;
+    if (!node || !value || !name) continue;
+    const trimmed = value.startsWith(`${name} · `) ? value.slice(name.length + 3) : value.replace(` · ${name} · `, " · ");
+    if (trimmed !== value) node.nodeValue = trimmed;
   }
 
   let rail = Array.from(pop.children).find((el) => el.hasAttribute("data-cp-rail"));
@@ -213,7 +236,7 @@ function decorateModels(pop: DomElement) {
     pop.appendChild(rail);
   }
   const item = (id: string, label: string, icon: string, extra = "") =>
-    `<button type="button" data-cp-provider="${esc(id)}" aria-current="${id === (current ?? "profiles")}"${!canSwitch && id !== current ? ' aria-disabled="true"' : ""}><span data-cp-icon>${icon}</span><span data-cp-label title="${esc(label)}">${esc(label)}</span>${extra}</button>`;
+    `<button type="button" data-cp-provider="${esc(id)}" aria-current="${id === current}"${!canSwitch && id !== current ? ' aria-disabled="true"' : ""}><span data-cp-icon>${icon}</span><span data-cp-label title="${esc(label)}">${esc(label)}</span>${extra}</button>`;
   const status = (p: RailProvider) =>
     p.status === "loading" ? `<span data-cp-icon data-cp-status="loading">${LOADER}</span>` : p.status === "error" || p.status === "unavailable" ? `<span data-cp-icon data-cp-status="error">${ALERT}</span>` : "";
   const html = [canSwitch ? `${item("profiles", t("web.profiles"), BOOKMARK)}<hr>` : "", ...railProviders.map((p) => item(p.id, p.label, iconFor(p), status(p)))].join("");
@@ -224,19 +247,7 @@ function decorateModels(pop: DomElement) {
   const active = rail.querySelector('[aria-current="true"]');
   const offset = active ? active.getBoundingClientRect().top - rail.getBoundingClientRect().top : 0;
   if (opening && offset > rail.getBoundingClientRect().height - 36) rail.scrollTop += offset - 120;
-  // Once per popover, when its rows (which can land a pass after it opens) show the picked one, and after layout.
-  const picked = scrolledTo.has(pop) ? undefined : Array.from(pop.querySelectorAll(MODEL_ROW)).find((row) => row.querySelector(":scope > div > div:last-child svg"));
-  if (picked) {
-    scrolledTo.add(pop);
-    requestAnimationFrame(() => {
-      const list = pop.querySelector('[data-cp-part="model-list"]');
-      if (!list) return;
-      const at = picked.getBoundingClientRect().top - list.getBoundingClientRect().top;
-      if (at > list.clientHeight - 36) list.scrollTop += at - list.clientHeight / 2;
-    });
-  }
 }
-const scrolledTo = new WeakSet<DomElement>();
 
 function wireRail(pop: DomElement, rail: DomElement) {
   const tip = document.createElement("div");
@@ -247,12 +258,10 @@ function wireRail(pop: DomElement, rail: DomElement) {
     const item = itemOf(event.target);
     if (!item || item.getAttribute("aria-disabled") === "true" || item.getAttribute("aria-current") === "true") return;
     const id = item.getAttribute("data-cp-provider")!;
-    // Drive Paseo's own drill-down: back to its provider list, then into the provider.
-    pop.querySelector(BACK)?.click();
+    // Drive Paseo's own (hidden) rail; it can mount a frame late.
     let tries = 0;
     const open = () => {
-      if (id === "profiles") return;
-      const row = pop.querySelector(`[data-testid="model-provider-${id}"]`);
+      const row = pop.querySelector(id === "profiles" ? '[data-testid="model-picker-rail-profiles"]' : `[data-testid="model-provider-${id}"]`);
       if (row) row.click();
       else if (++tries < 30) requestAnimationFrame(open);
     };

@@ -99,7 +99,8 @@ export default function contribute(client: PluginClientContext) {
               label: e.label ?? e.provider,
               status: e.status,
               iconSvg: e.iconSvg,
-              models: (e.models ?? []).map((m) => ({
+              // Paseo's picker leaves out models that can't be selected; so does the rail's count.
+              models: (e.models ?? []).filter((m) => m.isSelectable !== false).map((m) => ({
                 label: m.label,
                 thinking: (m.thinkingOptions ?? []).map((t) => ({ label: t.label, description: t.description, isDefault: t.id === m.defaultThinkingOptionId })),
               })),
