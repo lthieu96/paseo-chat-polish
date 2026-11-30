@@ -7,7 +7,7 @@ import type { ThemeDraft } from "../../shared/theme";
 import type { Prefs } from "../../shared/timeline";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { alpha, PMONO, sunken, useStyles } from "../views";
+import { alpha, PMONO, ruleColor, sunken, useStyles } from "../views";
 import { diagramDoc, drawDiagram, loadMermaidDoc } from "../web";
 import { InlineCode, MockChat, PreviewHead, previewTheme, type Viewport } from "./preview";
 import { SAMPLE_CODE, SAMPLE_DIAGRAM, SAMPLE_TABLE } from "./samples";
@@ -41,7 +41,7 @@ function DiagramSample({ theme, pele }: { theme: PluginTheme; pele: boolean }) {
   useEffect(() => (frame ? drawDiagram(frame, SAMPLE_DIAGRAM, (drawn) => (drawn ? setSize(drawn) : setFailed(true))) : undefined), [frame]);
   const note = failed ? t("richPreview.error.draw") : doc ? null : mermaid === null ? t("richPreview.error.mermaidMissing") : t("richPreview.loadingMermaid");
   return (
-    <View style={{ padding: 12, borderRadius: 8, backgroundColor: sunken(c.surface0), borderWidth: 1, borderColor: alpha(c.border, 0.6), alignItems: "center" }}>
+    <View style={{ padding: 12, borderRadius: 8, backgroundColor: sunken(c.surface0), borderWidth: 1, borderColor: ruleColor(c), alignItems: "center" }}>
       {note ? (
         <Text style={[s.small, { fontSize: 12, paddingVertical: 24 }]}>{note}</Text>
       ) : (
@@ -62,7 +62,7 @@ function RichSample({ theme, rt, pele }: { theme: PluginTheme; rt: Prefs["richTe
   const s = useStyles(theme);
   const c = theme.colors;
   const t = useT();
-  const rule = alpha(c.border, 0.6);
+  const rule = ruleColor(c);
   const prose = [s.prose, { color: c.foreground }];
   const muted = [s.prose, { color: c.foregroundMuted }];
 

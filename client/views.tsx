@@ -12,6 +12,7 @@ import type { IconKind } from "../shared/timeline";
 import { imageData, todoData, toolData, type imagesSchema, type noticeSchema, type planSchema, type stepsSchema, type thoughtSchema, type todoSchema, type ToolData, type Tone } from "./model";
 import { changesOfTodo, noteShownAgent, runOf, runVersion, stepKey, stepSummary, subscribeRun, type TaskChange } from "./steps";
 import { contrast, isHex } from "../shared/theme";
+import { isDark as isDarkHex, mix } from "./web/color";
 import type { Translator } from "../shared/i18n";
 import { useLanguage, useT } from "./i18n";
 import { highlight, highlightShell, highlightShellBlock, SYNTAX_THEMES, type Span, type SyntaxColors } from "./highlight";
@@ -69,6 +70,16 @@ export function alpha(color: string, a: number) {
   return `#${hex}${Math.round(a * 255).toString(16).padStart(2, "0")}`;
 }
 
+/** Border tiers, the same as the restyle's CSS (--cp-rule, --cp-w-hair): the rule outlines cards, fields and buttons and divides their
+ * rows; the hairline splits a pane's regions (light themes keep the full border there, faint lines vanish on a light page). */
+export const ruleColor = (c: { border: string }) => alpha(c.border, 0.6);
+export function hairColor(c: { border: string; surface0: string }) {
+  const hair = mix(c.surface0, c.border, 0.37);
+  const own = isDarkHex(c.surface0) && hair !== c.surface0 ? hair : c.border;
+  // On web the window's own hairline (window.ts, mixed with the sidebar color the plugin theme doesn't expose) when that restyle is on.
+  return Platform.OS === "web" ? `var(--cp-w-hair, ${own})` : own;
+}
+
 /** The sunken surface behind code blocks: a step darker than the canvas (#23272e → #1e2227 in Mariana). */
 export function sunken(color: string) {
   const m = /^#([0-9a-f]{6})$/i.exec(color);
@@ -83,7 +94,7 @@ function makeStyles(c: Colors, a: HostAppearance) {
   const mono = { fontFamily: a.monoFont ? `${a.monoFont}, ${MONO}` : MONO };
   const body = a.contentSize - 1;
   const code = { ...mono, fontSize: a.codeSize, lineHeight: Math.round(a.codeSize * 1.5) };
-  const rule = alpha(c.border, 0.6);
+  const rule = ruleColor(c);
   return StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 26, paddingVertical: 3 },
     slot: { width: ICON_SLOT, height: 18, alignItems: "center", justifyContent: "center" },
@@ -92,7 +103,7 @@ function makeStyles(c: Colors, a: HostAppearance) {
     mono: { ...mono, fontSize: a.codeSize + 1 },
     meta: { ...ui, color: c.foregroundMuted, fontSize: body - 2, fontVariant: ["tabular-nums"], marginLeft: "auto", flexShrink: 0 },
     detail: { paddingLeft: INDENT, paddingTop: 2, marginTop: 6 },
-    ruled: { paddingLeft: 18, borderLeftWidth: 1, borderLeftColor: c.border, gap: 4, paddingVertical: 2 },
+    ruled: { paddingLeft: 18, borderLeftWidth: 1, borderLeftColor: rule, gap: 4, paddingVertical: 2 },
     block: { borderRadius: 8, backgroundColor: sunken(c.surface0), borderWidth: 1, borderColor: rule, overflow: "hidden" },
     blockHead: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: rule },
     blockBody: { paddingHorizontal: 12, paddingVertical: 9 },
@@ -491,7 +502,7 @@ function ToolDetail({ data, theme }: { data: NonNullable<ToolData["detail"]>; th
       return (
         <View style={s.block}>
           {(["input", "output"] as const).map((k, i) => (
-            <View key={k} style={[s.blockBody, i === 0 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
+            <View key={k} style={[s.blockBody, i === 0 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ruleColor(c) }]}>
               <Text style={s.label}>{t(k === "input" ? "chat.input" : "chat.output")}</Text>
               <Scroll>
                 {data[k].split("\n").map((line, i) => (
@@ -663,7 +674,7 @@ export function MergedSteps(
         open={open}
         onToggle={toggle}
       />
-      <Expand open={open} style={{ marginLeft: icons ? 9 : 0, paddingLeft: icons ? 15 : 13, paddingTop: 3, paddingBottom: 3, borderLeftWidth: 1, borderLeftColor: alpha(c.border, 0.6) }}>{() => steps.map((s) => step(s))}</Expand>
+      <Expand open={open} style={{ marginLeft: icons ? 9 : 0, paddingLeft: icons ? 15 : 13, paddingTop: 3, paddingBottom: 3, borderLeftWidth: 1, borderLeftColor: ruleColor(c) }}>{() => steps.map((s) => step(s))}</Expand>
     </View>
   );
 }
@@ -941,7 +952,7 @@ function Thumbnail({ alt, label, url, theme, onOpen, edge, focusable = true }: {
   const t = useT();
   const { uri, failed } = useImage(url, "thumbnail");
   const size = thumbSize(usePrefs().images);
-  const frame = [size, { borderRadius: 8, borderWidth: edge ? 1 : StyleSheet.hairlineWidth, borderColor: edge ?? c.border, backgroundColor: c.surface1, overflow: "hidden" as const }, ZOOM_CURSOR];
+  const frame = [size, { borderRadius: 8, borderWidth: edge ? 1 : StyleSheet.hairlineWidth, borderColor: edge ?? ruleColor(c), backgroundColor: c.surface1, overflow: "hidden" as const }, ZOOM_CURSOR];
   if (!uri) {
     return (
       <View style={[frame, { alignItems: "center", justifyContent: "center", gap: 6 }]}>
@@ -1148,7 +1159,7 @@ type UpTarget = { addEventListener(type: "pointerup", listener: () => void, opti
 function StackBadge({ text, theme }: { text: string; theme: PluginTheme }) {
   const c = theme.colors;
   return (
-    <View pointerEvents="none" style={{ position: "absolute", right: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface2 }}>
+    <View pointerEvents="none" style={{ position: "absolute", right: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), backgroundColor: c.surface2 }}>
       <Text style={{ color: c.foreground, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{text}</Text>
     </View>
   );
@@ -1320,7 +1331,7 @@ function ImageStack({ images, theme, onOpen }: { images: Array<{ alt: string; ur
             held.current = true;
             fold();
           }}
-          style={({ hovered }: { hovered?: boolean; pressed: boolean }) => ({ position: "absolute", top: 0, right: 4, zIndex: images.length + 2, width: 24, height: 24, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: hovered ? c.accent : c.border, backgroundColor: c.surface2 })}
+          style={({ hovered }: { hovered?: boolean; pressed: boolean }) => ({ position: "absolute", top: 0, right: 4, zIndex: images.length + 2, width: 24, height: 24, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: hovered ? c.accent : ruleColor(c), backgroundColor: c.surface2 })}
         >
           <Icon name="Minimize2" size={13} color={c.foregroundMuted} />
         </Pressable>
@@ -1431,7 +1442,7 @@ export function RecapItem({ item, theme }: PluginTimelineItemProps<Recap>) {
       </Pressable>
       {open ? (
         <FadeIn style={{ paddingLeft: 9, marginTop: 4 }}>
-          <View style={{ borderLeftWidth: 1, borderLeftColor: alpha(c.border, 0.6), paddingLeft: 14, paddingVertical: 2 }}>
+          <View style={{ borderLeftWidth: 1, borderLeftColor: ruleColor(c), paddingLeft: 14, paddingVertical: 2 }}>
             {files.map((f) => {
               const cut = f.path.lastIndexOf("/") + 1;
               return (
@@ -1553,7 +1564,7 @@ function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginThe
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ hovered: on, pressed }: { hovered?: boolean; pressed: boolean }) => ({ width: 26, height: 26, borderRadius: 6, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.border, backgroundColor: on || pressed ? c.surface2 : c.surface1 })}
+      style={({ hovered: on, pressed }: { hovered?: boolean; pressed: boolean }) => ({ width: 26, height: 26, borderRadius: 6, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ruleColor(c), backgroundColor: on || pressed ? c.surface2 : c.surface1 })}
     >
       <Icon name={icon} size={14} color={c.foregroundMuted} />
     </Pressable>
@@ -1570,7 +1581,7 @@ function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginThe
       {full ? (
         <Modal transparent visible animationType="fade" onRequestClose={() => setFull(false)}>
           <View style={{ flex: 1, backgroundColor: c.surface0 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 48, paddingLeft: windowButtonsInset(), paddingRight: 16, borderBottomWidth: 1, borderBottomColor: c.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 48, paddingLeft: windowButtonsInset(), paddingRight: 16, borderBottomWidth: 1, borderBottomColor: hairColor(c) }}>
               <Text style={{ flex: 1, color: c.foreground, fontSize: 13, fontWeight: "500" }} numberOfLines={1}>
                 {title}
               </Text>

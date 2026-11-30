@@ -10,7 +10,7 @@ import { applyUpdate, checkUpdate, type UpdateStatus } from "../../shared/update
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { APP_ICON } from "../mark";
-import { alpha, PMONO, useReducedMotion, useStyles } from "../views";
+import { alpha, hairColor, PMONO, ruleColor, useReducedMotion, useStyles } from "../views";
 import { canSetAppTheme } from "../web";
 import { Segmented, SQUIRCLE_CARD, Switch } from "./controls";
 
@@ -36,7 +36,7 @@ export function RestyleCard({ theme, prefs, onChange }: { theme: PluginTheme; pr
   const c = theme.colors;
   const t = useT();
   return (
-    <View {...SQUIRCLE_CARD} style={{ gap: 6, padding: 10, borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+    <View {...SQUIRCLE_CARD} style={{ gap: 6, padding: 10, borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon name="Paintbrush" size={14} color={c.foregroundMuted} />
         <Text style={[s.verb, { flex: 1, fontSize: 13 }]}>{t("nav.restyle.title")}</Text>
@@ -178,7 +178,7 @@ export function InnerNav({ theme, host, page, prefs, onSelect, onPrefs }: { them
     );
   };
   return (
-    <View style={{ width: 248, paddingHorizontal: 12, paddingVertical: 20, gap: 24, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: c.border }}>
+    <View style={{ width: 248, paddingHorizontal: 12, paddingVertical: 20, gap: 24, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: hairColor(c) }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8 }}>
         {Platform.OS === "web" ? (
           <Image source={{ uri: APP_ICON }} style={{ width: 24, height: 24 }} />

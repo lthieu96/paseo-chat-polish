@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react
 import { onAccent } from "../../shared/theme";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { alpha, sunken, useReducedMotion, useStyles } from "../views";
+import { alpha, hairColor, ruleColor, sunken, useReducedMotion, useStyles } from "../views";
 
 export const SQUIRCLE_CARD = { dataSet: { cpSquircle: "card" } } as object;
 // react-native-web passes CSS transitions through; native ignores them (and snaps).
@@ -35,7 +35,7 @@ export function Button({ theme, label, icon, primary, disabled, onPress }: { the
         borderRadius: 8,
         opacity: disabled ? 0.5 : reducedMotion && pressed ? 0.8 : 1,
         transform: pressed && !reducedMotion ? [{ scale: 0.97 }] : [{ scale: 1 }],
-        ...(filled ? { backgroundColor: c.accent } : { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }),
+        ...(filled ? { backgroundColor: c.accent } : { borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }),
       })}
     >
       <Icon name={icon} size={14} color={filled ? fg : c.foregroundMuted} />
@@ -87,7 +87,7 @@ export function Badge({ theme, label, icon, tone }: { theme: PluginTheme; label:
   const s = useStyles(theme);
   const c = theme.colors;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, borderWidth: tone ? 0 : 1, borderColor: alpha(c.border, 0.9), backgroundColor: tone ? alpha(tone, 0.14) : undefined }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, borderWidth: tone ? 0 : 1, borderColor: ruleColor(c), backgroundColor: tone ? alpha(tone, 0.14) : undefined }}>
       {icon ? <Icon name={icon} size={10} color={tone ?? c.foregroundMuted} /> : tone ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: tone }} /> : null}
       <Text style={[s.small, { fontSize: 11, lineHeight: 14, color: tone ?? c.foregroundMuted }]}>{label}</Text>
     </View>
@@ -99,7 +99,7 @@ export function Notice({ theme, icon = "Info", children, action }: { theme: Plug
   const s = useStyles(theme);
   const c = theme.colors;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 8, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 8, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }}>
       <Icon name={icon} size={14} color={icon === "Info" ? c.accent : c.foregroundMuted} />
       <Text style={[s.small, { flex: 1, fontSize: 12, lineHeight: 17, color: c.foreground }]}>{children}</Text>
       {action}
@@ -144,7 +144,7 @@ export function Chip({ theme, on, label, onPress }: { theme: PluginTheme; on: bo
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? alpha(c.accent, 0.55) : c.border, backgroundColor: on ? alpha(c.accent, 0.12) : undefined }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? alpha(c.accent, 0.55) : ruleColor(c), backgroundColor: on ? alpha(c.accent, 0.12) : undefined }}
     >
       <Icon name={on ? "Check" : "EyeOff"} size={13} color={on ? c.accent : c.foregroundMuted} />
       <Text style={[s.small, { fontSize: 13, color: on ? c.foreground : c.foregroundMuted }]}>{label}</Text>
@@ -159,7 +159,7 @@ export function Group({ theme, title, top, children }: { theme: PluginTheme; tit
     <View style={{ gap: 10 }}>
       <SectionHead theme={theme} title={title} />
       {top}
-      <View {...SQUIRCLE_CARD} style={{ borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, overflow: "hidden" }}>{children}</View>
+      <View {...SQUIRCLE_CARD} style={{ borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), overflow: "hidden" }}>{children}</View>
     </View>
   );
 }
@@ -175,7 +175,7 @@ export function Row({ theme, label, hint, stacked, first, children }: { theme: P
     </View>
   );
   return (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }}>
+    <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: ruleColor(theme.colors) }}>
       {stacked ? (
         <View style={{ gap: 10 }}>
           {text}
@@ -229,7 +229,7 @@ export function TopBar({ theme, layout, title, badge, subtitle, children }: { th
   const s = useStyles(theme);
   return (
     // Phones stack the actions under the subtitle, which beside them wrapped to a narrow column.
-    <View style={{ flexDirection: layout.compact ? "column" : "row", alignItems: layout.compact ? "stretch" : "center", gap: layout.compact ? 12 : 16, paddingHorizontal: layout.compact ? 16 : 32, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border }}>
+    <View style={{ flexDirection: layout.compact ? "column" : "row", alignItems: layout.compact ? "stretch" : "center", gap: layout.compact ? 12 : 16, paddingHorizontal: layout.compact ? 16 : 32, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: hairColor(theme.colors) }}>
       <View style={{ flex: layout.compact ? undefined : 1, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={[s.title, { fontSize: 20 }]}>{title}</Text>
@@ -261,7 +261,7 @@ export function Columns({ theme, layout, editor, preview }: { theme: PluginTheme
   }
   return (
     <View onLayout={measure} style={{ flex: 1, flexDirection: "row" }}>
-      <ScrollView style={{ width: 472, flexGrow: 0, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: theme.colors.border }} contentContainerStyle={{ paddingHorizontal: 32, paddingVertical: 28 }}>
+      <ScrollView style={{ width: 472, flexGrow: 0, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: hairColor(theme.colors) }} contentContainerStyle={{ paddingHorizontal: 32, paddingVertical: 28 }}>
         {editor}
       </ScrollView>
       <ScrollView style={{ flex: 1, backgroundColor: pane }} contentContainerStyle={{ paddingHorizontal: 32, paddingVertical: 28 }}>
