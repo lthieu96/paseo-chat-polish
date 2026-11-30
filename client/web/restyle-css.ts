@@ -181,6 +181,11 @@ ${MENU_PICKER} > div:nth-child(2) button { min-height: 28px !important; margin: 
 :is([data-testid^="sidebar-host-row-"], [data-testid="sidebar-host-add"]) > div:nth-child(2) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
 
 
+/* Paseo 0.18.2 lights the composer's frame a bright grey (surface4) on hover and focus; it steps from the outline to the border color instead. */
+[data-cp-part="composer"] { border-color: var(--cp-rule) !important; }
+[data-cp-part="composer"]:is(:hover, :focus-within) { border-color: var(--colors-border) !important; }
+/* The header's split buttons (Open in editor, Commit) and the line before Commit's menu caret. */
+:is([data-cp-part="split"], [data-testid="changes-primary-cta-caret"]) { border-color: var(--cp-rule) !important; }
 [data-cp-part="composer"] { border-radius: 12px !important; padding: 14px 10px 10px 16px !important; gap: 20px !important; }
 @supports (corner-shape: squircle) { [data-cp-part="composer"] { border-radius: 28px !important; corner-shape: squircle; } }
 /* The composer's attachments (images, issues and PRs, files) take a softer corner than Paseo's 6px, in step with the composer's. */
@@ -390,13 +395,16 @@ export const NATIVE_CSS = `
 :root { --cp-track: color-mix(in srgb, var(--cp-fg) 14%, transparent); --cp-fg: var(--colors-foreground); --cp-muted: var(--colors-foreground-muted); --cp-accent: var(--colors-accent); --cp-accent-fg: var(--colors-accent-foreground); --cp-raised: var(--colors-surface1); --cp-control: var(--colors-surface2); --cp-sunken: var(--colors-surface0); --cp-rule: color-mix(in srgb, var(--colors-border) 60%, transparent); --cp-ok: var(--colors-status-success); --cp-warn: var(--colors-status-warning); }
 /* Settings pages (tagged by tagSettings): surfaces 12, controls 8, and one text field, 32px in a sunken well that lights up on focus.
    Settings has its own sidebar, so a reload there can come before the --cp-* colors are set: Paseo's own colors stand in. */
+/* Borders, app-wide: hairlines (--cp-w-hair) split the window's regions; --cp-rule outlines what sits inside them (cards and their row
+   dividers, fields, buttons, the composer); the full border color is the hover step, and text fields take the accent on focus. */
+:is([data-cp-set="card"], [data-cp-set="card"] > *, [data-cp-set="control"]) { border-color: var(--cp-rule) !important; }
 [data-cp-set="card"] { border-radius: 12px !important; }
 [data-cp-set="control"] { height: 32px !important; min-height: 32px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 8px !important; }
-:is([data-cp-set="field"], [data-cp-set="area"]) { border: 1px solid var(--colors-border) !important; border-radius: 8px !important; background-color: var(--cp-sunken, color-mix(in srgb, var(--colors-surface0), #000 15%)) !important; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; }
+:is([data-cp-set="field"], [data-cp-set="area"]) { border: 1px solid var(--cp-rule) !important; border-radius: 8px !important; background-color: var(--cp-sunken, color-mix(in srgb, var(--colors-surface0), #000 15%)) !important; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; }
 /* The stand-in above is a mid grey on a light page. */
 :root:is(.light, .pluginLight) :is([data-cp-set="field"], [data-cp-set="area"]) { background-color: var(--cp-sunken, var(--colors-surface2)) !important; }
 [data-cp-set="field"] { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; }
-:is([data-cp-set="field"], [data-cp-set="area"]):hover { border-color: color-mix(in srgb, var(--cp-muted, var(--colors-foreground-muted)) 55%, transparent) !important; }
+:is([data-cp-set="field"], [data-cp-set="area"]):hover { border-color: var(--colors-border) !important; }
 :is([data-cp-set="field"], [data-cp-set="area"]):focus-within { border-color: var(--cp-accent, var(--colors-accent)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cp-accent, var(--colors-accent)) 25%, transparent) !important; }
 /* The field draws focus; an input inside a wrapper field stays see-through. */
 [data-cp-set-input] { outline: none !important; }

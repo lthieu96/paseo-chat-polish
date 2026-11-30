@@ -9,7 +9,7 @@ import { useLanguage, useT } from "../i18n";
 import { Icon } from "../icons";
 import { hideableKind, todoData, toolData } from "../model";
 import { PrefsOverride } from "../prefs";
-import { alpha, AppearanceOverride, CodeLine, HtmlItem, ImagesItem, MergedSteps, PMONO, SyntaxOverride, ThoughtItem, TodoItem, ToolItem, useStyles } from "../views";
+import { alpha, ruleColor, AppearanceOverride, CodeLine, HtmlItem, ImagesItem, MergedSteps, PMONO, SyntaxOverride, ThoughtItem, TodoItem, ToolItem, useStyles } from "../views";
 import { PASEO_FONT_STACKS } from "../web";
 import { Badge, Segmented, SQUIRCLE_CARD } from "./controls";
 import { CODE_CALLS, CODE_REPLY, LONG_MESSAGE, PREVIEW_CALLS, PREVIEW_TRACE, PREVIEW_IMAGE, PREVIEW_TODO, SAMPLE_PAGE } from "./samples";
@@ -174,15 +174,15 @@ export function MockChat({ theme, layout, viewport, children }: { theme: PluginT
   );
   const narrow = layout.compact || viewport === "phone";
   return (
-    <View {...SQUIRCLE_CARD} style={{ width: viewport === "phone" ? 390 : "100%", alignSelf: "center", borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface0, overflow: "hidden" }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: alpha(c.border, 0.6) }}>
+    <View {...SQUIRCLE_CARD} style={{ width: viewport === "phone" ? 390 : "100%", alignSelf: "center", borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), backgroundColor: c.surface0, overflow: "hidden" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ruleColor(c) }}>
         <Text style={[s.target, { color: c.foreground, fontSize: 13, fontWeight: "500" }]}>{t("preview.mock.title")}</Text>
         <Text style={[s.target, { fontSize: 12 }]} numberOfLines={1}>
           paseo-api
         </Text>
       </View>
       <View style={{ paddingHorizontal: narrow ? 16 : 40, paddingVertical: 24, gap: 16 }}>{children}</View>
-      <View {...SQUIRCLE_CARD} style={{ margin: 20, marginTop: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface1 }}>
+      <View {...SQUIRCLE_CARD} style={{ margin: 20, marginTop: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), backgroundColor: c.surface1 }}>
         <Text style={[s.prose, { fontSize: 14 }]} numberOfLines={1}>
           {t("preview.mock.placeholder")}
         </Text>
@@ -208,7 +208,7 @@ function CodeView({ theme, layout, viewport, props }: { theme: PluginTheme; layo
   const c = theme.colors;
   const t = useT();
   return (
-    <View {...SQUIRCLE_CARD} style={{ width: viewport === "phone" ? 390 : "100%", alignSelf: "center", gap: 16, padding: layout.compact || viewport === "phone" ? 12 : 20, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface0 }}>
+    <View {...SQUIRCLE_CARD} style={{ width: viewport === "phone" ? 390 : "100%", alignSelf: "center", gap: 16, padding: layout.compact || viewport === "phone" ? 12 : 20, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), backgroundColor: c.surface0 }}>
       <MergedSteps {...props} defaultOpen />
       <Text style={[s.prose, { color: c.foreground }]}>{t("preview.code.reply")}</Text>
       <View style={s.block}>
@@ -311,7 +311,7 @@ type Variant = "a" | "b" | "c";
 export function InlineCode({ theme, variant, children }: { theme: PluginTheme; variant: Variant; children: string }) {
   const s = useStyles(theme);
   const c = theme.colors;
-  const box = { a: { backgroundColor: c.surface2 }, b: {}, c: { borderWidth: 1, borderColor: alpha(c.border, 0.6) } }[variant];
+  const box = { a: { backgroundColor: c.surface2 }, b: {}, c: { borderWidth: 1, borderColor: ruleColor(c) } }[variant];
   return (
     <View style={[{ paddingHorizontal: variant === "b" ? 0 : 5, paddingVertical: 1, borderRadius: 4 }, box]}>
       <Text {...PMONO} style={[s.code, { color: variant === "b" ? c.statusWarning : c.foreground }]}>{children}</Text>

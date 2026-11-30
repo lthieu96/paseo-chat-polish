@@ -59,6 +59,8 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   ['[data-testid="workspace-hover-card"]', (el) => el, "ws-card"],
   // Its rows are plain views (Stop is a button), so the menuitem rule below never tags it as a surface.
   [BG_PANEL, (el) => el, "menu"],
+  // The bordered box around the header's split buttons.
+  ['[data-testid="workspace-open-in-editor-primary"], [data-testid="changes-primary-cta"]', (el) => el.parentElement, "split"],
   // The timeline item around each reply block, which holds Paseo's gap between blocks.
   ['[data-testid="assistant-message"]', (el) => el.parentElement, "msg-item"],
   // A menu item's surface: Paseo 0.16 marks it (data-menu-surface), with or without a testID (the workspace row's ⋮ menu has none).

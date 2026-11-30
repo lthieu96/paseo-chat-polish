@@ -8,7 +8,7 @@ import { contrast, isHex, PRESETS, TOKENS, type ThemeDraft, type Token } from ".
 import { PLAIN_SYNTAX, SYNTAX_THEMES } from "../highlight";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { alpha, PMONO, useStyles } from "../views";
+import { alpha, PMONO, ruleColor, useStyles } from "../views";
 import { canSetAppTheme, DEFAULTS, PASEO_FONT_STACKS } from "../web";
 import { Grid, Notice, SectionHead, Segmented, SQUIRCLE_CARD } from "./controls";
 import { PASEO_DARK, PASEO_LIGHT, PASEO_THEMES, type PaseoTheme } from "./paseo-themes";
@@ -34,7 +34,7 @@ function ThemeTile({ theme, name, halves, selected, active, onPress }: { theme: 
       accessibilityState={{ selected }}
       onPress={onPress}
       {...SQUIRCLE_CARD}
-      style={{ flex: 1, borderRadius: 8, overflow: "hidden", backgroundColor: c.surface1, borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth, borderColor: selected ? c.accent : c.border }}
+      style={{ flex: 1, borderRadius: 8, overflow: "hidden", backgroundColor: c.surface1, borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth, borderColor: selected ? c.accent : ruleColor(c) }}
     >
       <View style={{ flexDirection: "row", height: 42 }}>
         {halves.map(([bg, fg, accent], i) => (
@@ -59,7 +59,7 @@ const FIELD = 34;
 
 const STEPPER = 104;
 
-const input = (s: ReturnType<typeof useStyles>, c: PluginTheme["colors"]) => ({ ...s.target, color: c.foreground, backgroundColor: c.surface0, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 });
+const input = (s: ReturnType<typeof useStyles>, c: PluginTheme["colors"]) => ({ ...s.target, color: c.foreground, backgroundColor: c.surface0, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 });
 
 function Stepper({ theme, value, label, onChange }: { theme: PluginTheme; value: number; label: string; onChange(v: number): void }) {
   const s = useStyles(theme);
@@ -71,7 +71,7 @@ function Stepper({ theme, value, label, onChange }: { theme: PluginTheme; value:
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", width: STEPPER, height: FIELD, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface0 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", width: STEPPER, height: FIELD, borderRadius: 8, borderWidth: 1, borderColor: ruleColor(c), backgroundColor: c.surface0 }}>
       {step("Minus", -1)}
       <Text style={[s.target, { flex: 1, textAlign: "center", color: c.foreground, fontVariant: ["tabular-nums"] }]}>{value}</Text>
       {step("Plus", 1)}
@@ -114,13 +114,13 @@ function TypographySection({ theme, typo, setTypo }: { theme: PluginTheme; typo:
   return (
     <View style={{ gap: 10 }}>
       <SectionHead theme={theme} title={t("themeEditor.section.typography")} hint={t("themeEditor.typographyHint")} />
-      <View {...SQUIRCLE_CARD} style={{ borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+      <View {...SQUIRCLE_CARD} style={{ borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }}>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 12 }}>
           {box(<Text style={[s.title, { fontSize: 15 }, { "--paseo-ui-font": typo.uiFont || PASEO_FONT_STACKS.ui } as object]}>Ag</Text>)}
           {field(t("themeEditor.interfaceFont"), "uiFont", false)}
           {size(t("themeEditor.contentSize"), "contentSize")}
         </View>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ruleColor(c) }}>
           {box(<Text {...PMONO} style={[s.code, { fontSize: 15, color: c.foreground }, { fontFamily: typo.monoFont || PASEO_FONT_STACKS.mono }]}>{"{}"}</Text>)}
           {field(t("themeEditor.codeFont"), "monoFont", true)}
           {size(t("themeEditor.codeSize"), "codeSize")}
@@ -170,7 +170,7 @@ function ColorTile({ theme, token, draft, selected, onPress }: { theme: PluginTh
       disabled={!onPress}
       onPress={onPress}
       {...SQUIRCLE_CARD}
-      style={{ flex: 1, borderRadius: 8, overflow: "hidden", backgroundColor: c.surface1, borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth, borderColor: selected ? c.accent : c.border }}
+      style={{ flex: 1, borderRadius: 8, overflow: "hidden", backgroundColor: c.surface1, borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth, borderColor: selected ? c.accent : ruleColor(c) }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 44, paddingHorizontal: 10, backgroundColor: text ? draft.colors.background : color }}>
         {text ? (
@@ -199,8 +199,8 @@ function ColorRow({ theme, name, hint, color, text, bad, accent, onText }: { the
   const c = theme.colors;
   const t = useT();
   return (
-    <View {...SQUIRCLE_CARD} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-      <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: color, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }} />
+    <View {...SQUIRCLE_CARD} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }}>
+      <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: color, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }} />
       <View style={{ flex: 1, gap: 1 }}>
         <Text {...PMONO} style={[s.code, { fontSize: 12, color: c.foreground }]}>{name}</Text>
         <Text style={[s.small, { fontSize: 12 }]}>{hint}</Text>
@@ -214,7 +214,7 @@ function ColorRow({ theme, name, hint, color, text, bad, accent, onText }: { the
           placeholder="#rrggbb"
           onChangeText={onText}
           {...PMONO}
-          style={[input(s, c), s.code, { width: 104, paddingVertical: 6, color: c.foreground, borderColor: bad ? c.statusDanger : accent ? c.accent : c.border }]}
+          style={[input(s, c), s.code, { width: 104, paddingVertical: 6, color: c.foreground, borderColor: bad ? c.statusDanger : accent ? c.accent : ruleColor(c) }]}
         />
       ) : null}
     </View>
@@ -306,7 +306,7 @@ export function Editor({ theme, draft, shown, view, appId, saved, typo, setDraft
                   setView(undefined);
                   setDraft({ ...shown, name: t("theme.customTheme") });
                 }}
-                style={{ flex: 1, minHeight: 72, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, alignItems: "center", justifyContent: "center", gap: 4 }}
+                style={{ flex: 1, minHeight: 72, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), alignItems: "center", justifyContent: "center", gap: 4 }}
               >
                 <Icon name="Plus" size={15} color={c.foregroundMuted} />
                 <Text style={[s.small, { fontSize: 12 }]}>{t("themeEditor.newTheme")}</Text>
@@ -410,7 +410,7 @@ function HighlightTheme({ theme, draft, shown, setDraft }: { theme: PluginTheme;
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               onPress={() => setDraft({ ...draft, syntax: t.id })}
-              style={{ flex: 1, gap: 8, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 8, backgroundColor: on ? c.surface1 : undefined, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : c.border, opacity: t.appearance === shown.appearance ? 1 : 0.45 }}
+              style={{ flex: 1, gap: 8, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 8, backgroundColor: on ? c.surface1 : undefined, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : ruleColor(c), opacity: t.appearance === shown.appearance ? 1 : 0.45 }}
             >
               <View style={{ flexDirection: "row", gap: 4 }}>
                 {dots.map((d, i) => (

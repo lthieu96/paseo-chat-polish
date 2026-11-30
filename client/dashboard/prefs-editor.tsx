@@ -7,7 +7,7 @@ import { browserStatus, installBrowser, removeBrowser, type BrowserStatus } from
 import type { MessageKey } from "../../shared/i18n";
 import { HIDEABLE, ICON_KINDS, LOADERS, RICH_TEXT, type Hideable, type IconKind, type Loader, type Prefs, type RichText } from "../../shared/timeline";
 import { useT } from "../i18n";
-import { useReducedMotion, useStyles } from "../views";
+import { ruleColor, useReducedMotion, useStyles } from "../views";
 import { canSetAppTheme, readHostAppearance, readSyntaxTheme, updateAppSettings } from "../web";
 import { Button, Chip, Grid, Group, Legend, Notice, Row, Segmented, Switch } from "./controls";
 import { RICH_DRAWINGS } from "./drawings";
@@ -46,7 +46,7 @@ function LoaderTile({ theme, id, on, onPress }: { theme: PluginTheme; id: Loader
       accessibilityLabel={t(LOADER_LABELS[id])}
       accessibilityState={{ checked: on }}
       onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 9, borderRadius: 8, backgroundColor: c.surface0, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : c.border, opacity: reducedMotion && pressed ? 0.8 : 1, transform: pressed && !reducedMotion ? [{ scale: 0.97 }] : undefined })}
+      style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 9, borderRadius: 8, backgroundColor: c.surface0, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : ruleColor(c), opacity: reducedMotion && pressed ? 0.8 : 1, transform: pressed && !reducedMotion ? [{ scale: 0.97 }] : undefined })}
     >
       {id === "dots" ? (
         <div data-cp-dots="" style={{ ...box, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -157,7 +157,7 @@ function HtmlGuide({ theme, prefs, onChange }: { theme: PluginTheme; prefs: Pref
       </Group>
       <Group theme={theme} title={t("prefs.group.howToUse")}>
         {HTML_GUIDE.map(([title, text], i) => (
-          <View key={title} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: theme.colors.border }}>
+          <View key={title} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: ruleColor(theme.colors) }}>
             <Text style={[s.verb, { fontSize: 13, width: 14, color: theme.colors.foregroundMuted, fontVariant: ["tabular-nums"] }]}>{i + 1}</Text>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[s.verb, { fontSize: 13 }]}>{t(title)}</Text>
@@ -421,7 +421,7 @@ export function PrefsEditor({ theme, page, prefs, onChange }: { theme: PluginThe
               const text = t(label);
               return (
                 <Pressable key={id} accessibilityRole="radio" accessibilityLabel={text} accessibilityState={{ checked: on }} onPress={() => onChange({ ...prefs, richText: { ...prefs.richText, [k]: id } })} style={{ flex: 1, gap: 6 }}>
-                  <View style={{ height: 52, paddingHorizontal: 10, justifyContent: "center", alignItems: "flex-start", borderRadius: 8, backgroundColor: c.surface0, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : c.border }}>{RICH_DRAWINGS[k][j]!(c)}</View>
+                  <View style={{ height: 52, paddingHorizontal: 10, justifyContent: "center", alignItems: "flex-start", borderRadius: 8, backgroundColor: c.surface0, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : ruleColor(c) }}>{RICH_DRAWINGS[k][j]!(c)}</View>
                   <Text style={[s.small, { fontSize: 12, color: on ? c.foreground : c.foregroundMuted, fontWeight: on ? "500" : "400" }]} numberOfLines={1}>
                     {text}
                   </Text>
