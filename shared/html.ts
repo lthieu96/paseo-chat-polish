@@ -69,13 +69,42 @@ export const openHtml = defineRpc({ name: "html.open", input: z.object({ html: z
 // published, and the client swaps in its data when it shows the page, since a sandboxed frame can't load files. The image.read RPC's types.
 const LOCAL_IMAGE = /(["'`])((?:file:\/\/)?(?:\/(?!\/)|[a-z]:[\\/])(?:(?!\1)[^\r\n]){0,2048}?\.(?:png|jpe?g|gif|webp))\1|url\(\s*((?:file:\/\/)?(?:\/(?!\/)|[a-z]:[\\/])[^\s"'`()]{0,2048}?\.(?:png|jpe?g|gif|webp))\s*\)/gi;
 
-/** Where a page names local images, in order. */
+// Where a page can name an image: a tag (its attributes), or a script or style element. Comments come first so their contents are skipped,
+// and text between tags never matches, so a path the page only prints ("saved to /a/shot.png") stays text.
+const IMAGE_CONTEXT = /<!--[\s\S]*?(?:-->|$)|<(script|style)(?=[\s/>])(?:[^"'>]|"[^"]*"|'[^']*')*>[\s\S]*?(?:<\/\1\s*>|$)|<[a-z](?:[^"'>]|"[^"]*"|'[^']*')*>/gi;
+// shortcut: only the references a path plausibly holds, not HTML's whole named set; add names if a page needs them.
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+const decodeEntities = (text: string) =>
+  text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (ref, dec?: string, hex?: string, name?: string) =>
+    dec || hex ? String.fromCodePoint(Number.parseInt((dec ?? hex)!, dec ? 10 : 16)) : (ENTITIES[name!.toLowerCase()] ?? ref),
+  );
+/** The file a reference names, as the frame would load it: a file:// URL or a path, percent-decoded (`my%20shot.png` is `my shot.png`). */
+function filePath(reference: string) {
+  const path = reference.replace(/^file:\/\/(?:localhost)?(?=\/)/i, "").replace(/^\/([a-z]:[\\/])/i, "$1");
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/** Where a page names local images, in order: `start`/`end` span the reference as written, `path` is the file it names. */
 export function localImages(html: string) {
-  return Array.from(html.matchAll(LOCAL_IMAGE), (m) => {
-    const path = (m[2] ?? m[3])!;
-    const start = m.index! + m[0].indexOf(path);
-    return { start, end: start + path.length, path };
-  });
+  const images: Array<{ start: number; end: number; path: string }> = [];
+  for (const context of html.matchAll(IMAGE_CONTEXT)) {
+    if (context[0].startsWith("<!--")) continue;
+    const tag = context[1] === undefined;
+    for (const m of context[0].matchAll(LOCAL_IMAGE)) {
+      const raw = (m[2] ?? m[3])!;
+      const start = context.index! + m.index! + m[0].indexOf(raw);
+      // Character references only mean something in attributes; a script or style keeps `&amp;` as written.
+      const path = filePath(tag ? decodeEntities(raw) : raw);
+      // A decoded `//host/…` (or `\\host\…`) is a network share, which reading would reach out to.
+      if (/^(?:\/\/|\\\\)/.test(path) || path.includes("\0")) continue;
+      images.push({ start, end: start + raw.length, path });
+    }
+  }
+  return images;
 }
 
 /** The page with each local image it names replaced by the data in `uris`; images missing from `uris` keep their path. */

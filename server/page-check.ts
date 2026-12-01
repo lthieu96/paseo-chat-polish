@@ -101,7 +101,7 @@ const MEASURE = `(() => {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The DevTools protocol over --remote-debugging-pipe: NUL-separated JSON on fds 3 (in) and 4 (out), so no port and no WebSocket.
-function launch(executable: string, profile: string) {
+export function launch(executable: string, profile: string) {
   // Chrome refuses to sandbox as root, the one case its sandbox has to go.
   const root = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
   const child = spawn(executable, [...root, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--mute-audio", `--user-data-dir=${profile}`, "about:blank"], {
