@@ -78,6 +78,8 @@ function loadEntry({ os, width }) {
     addScreen: noop,
     addSettingsScreen: noop,
     addComposerItem: noop,
+    addAttachmentSource: noop,
+    composers: () => [],
     addSidebarHeaderItem: noop,
   };
   const dispose = entry.default(client);

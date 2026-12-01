@@ -217,6 +217,9 @@ export function PrefsEditor({ theme, page, prefs, onChange }: { theme: PluginThe
               <Row theme={theme} first label={t("prefs.row.copyPopup")} hint={t("prefs.hint.copyPopup")}>
                 <Switch theme={theme} label={t("prefs.row.copyPopup")} value={prefs.selectionCopy === "on"} onChange={(on) => set("selectionCopy")(on ? "on" : "off")} />
               </Row>
+              <Row theme={theme} label={t("prefs.row.fileLinks")} hint={t("prefs.hint.fileLinks")}>
+                <Switch theme={theme} label={t("prefs.row.fileLinks")} value={prefs.fileLinks === "on"} onChange={(on) => set("fileLinks")(on ? "on" : "off")} />
+              </Row>
             </Group>
             <Group theme={theme} title={t("prefs.group.userMessages")}>
               <Row theme={theme} first label={t("prefs.row.longMessages")} hint={t("prefs.hint.longMessages")}>
@@ -236,6 +239,22 @@ export function PrefsEditor({ theme, page, prefs, onChange }: { theme: PluginThe
             </Group>
           </>
         ) : null}
+        <Group theme={theme} title={t("prefs.group.composer")}>
+          {/* The @ list and file names work on Paseo's DOM; the stash is a composer control everywhere. */}
+          {canSetAppTheme ? (
+            <>
+              <Row theme={theme} first label={t("prefs.row.mentions")} hint={t("prefs.hint.mentions")}>
+                <Switch theme={theme} label={t("prefs.row.mentions")} value={prefs.mentions === "on"} onChange={(on) => set("mentions")(on ? "on" : "off")} />
+              </Row>
+              <Row theme={theme} label={t("prefs.row.fileRefs")} hint={t("prefs.hint.fileRefs")}>
+                <Switch theme={theme} label={t("prefs.row.fileRefs")} value={prefs.fileRefs === "on"} onChange={(on) => set("fileRefs")(on ? "on" : "off")} />
+              </Row>
+            </>
+          ) : null}
+          <Row theme={theme} first={!canSetAppTheme} label={t("prefs.row.stash")} hint={t("prefs.hint.stash")}>
+            <Switch theme={theme} label={t("prefs.row.stash")} value={prefs.stash === "on"} onChange={(on) => set("stash")(on ? "on" : "off")} />
+          </Row>
+        </Group>
         <Group theme={theme} title={t("prefs.group.images")}>
           <Row theme={theme} first label={t("prefs.row.imageOnly")} hint={t("prefs.hint.imageOnly")}>
             <Segmented
