@@ -63,11 +63,16 @@ const shortDir = (dir: string) => {
 const ATTRS = ["data-cp-file", "data-cp-ft", "data-cp-file-meta"];
 
 function mark(el: DomElement) {
+  // A link around code: the code is the chip. Checked before the text cache: a streamed path can be linked as plain text first
+  // (and chipped), then get its code inside the same link with the same text, which drew two chips.
+  if (el.tagName === "A" && el.querySelector("code")) {
+    for (const name of ATTRS) el.removeAttribute(name);
+    return;
+  }
   const text = el.textContent ?? "";
   if (el.getAttribute(SRC) === text) return;
   el.setAttribute(SRC, text);
-  // A link around code: the code is the chip.
-  const path = el.tagName === "A" && el.querySelector("code") ? null : parseFilePath(text, known);
+  const path = parseFilePath(text, known);
   if (!path) {
     for (const name of ATTRS) el.removeAttribute(name);
     return;
