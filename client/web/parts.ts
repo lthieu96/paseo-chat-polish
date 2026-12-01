@@ -155,6 +155,15 @@ const CLEAR = "rgba(0, 0, 0, 0)";
 const APP_ROOT = "#root";
 // Settings elements already looked at; a Settings pane's tree is read once, not on every DOM batch while it is open.
 const checked = new WeakSet<DomElement>();
+// The theme's full border color as the pane computes it, read from a probe (once per pass, so a theme switch is picked up).
+function fullBorder(pane: DomElement) {
+  const probe = document.createElement("div");
+  probe.setAttribute("style", "position: absolute; visibility: hidden; border: 1px solid var(--colors-border)");
+  pane.appendChild(probe);
+  const color = getComputedStyle(probe).borderTopColor;
+  probe.remove();
+  return color;
+}
 
 /**
  * Settings pages draw their cards, select triggers and text fields from generated styles, without testIDs. Tag each by what it draws,
@@ -171,7 +180,8 @@ function tagSettings(roots: DomElement[]) {
   for (const root of roots) checked.delete(root);
   // All styles and sizes are read before any tag is written, so the pass costs one style and layout update.
   const tags: Array<[DomElement, string, string]> = [];
-  for (const scope of scopes)
+  for (const scope of scopes) {
+    const full = fullBorder(scope);
     for (const el of [scope, ...Array.from(scope.querySelectorAll("*"))]) {
       if (checked.has(el)) continue;
       checked.add(el);
@@ -190,6 +200,8 @@ function tagSettings(roots: DomElement[]) {
       const s = getComputedStyle(el);
       const radius = parseFloat(s.borderRadius);
       const border = parseFloat(s.borderTopWidth) > 0;
+      // Any other outline in the full border color (badges, icon boxes, icon buttons) takes the rule; accents and status colors stay.
+      if (border && s.borderTopColor === full) tags.push([el, "data-cp-set", "line"]);
       // Boxes that draw nothing aren't shapes.
       if (!radius || (!border && s.backgroundColor === CLEAR)) continue;
       const height = el.getBoundingClientRect().height;
@@ -199,7 +211,9 @@ function tagSettings(roots: DomElement[]) {
         if ((pill ? !!el.textContent?.trim() : radius >= 10) && height >= 24 && height <= 48) tags.push([el, "data-cp-set", "control"]);
       } else if (!pill && (el.getAttribute("role") === "alert" || (border && radius >= 8 && height >= 44))) tags.push([el, "data-cp-set", "card"]);
     }
-  for (const [el, name, value] of tags) if (!el.hasAttribute(name)) el.setAttribute(name, value);
+  }
+  // A later tag for the same element (card, control) wins over "line".
+  for (const [el, name, value] of tags) if (!el.hasAttribute(name) || el.getAttribute(name) === "line") el.setAttribute(name, value);
 
   // Portaled popovers may omit menu/listbox roles. Inspect overlays added outside the app's tree (portals under body): each changed
   // subtree and its ancestors up to the portal.

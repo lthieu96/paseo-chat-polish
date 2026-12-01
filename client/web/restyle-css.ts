@@ -112,7 +112,7 @@ ${SURFACE}:is([hidden], [aria-hidden="true"], [data-state="closed"], [style*="op
 [data-testid="chat-outline-preview"]:is([hidden], [aria-hidden="true"], [data-state="closed"], [style*="opacity: 0"], [style*="-9999"]) { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { ${POPOVER} { animation: none !important; } }
 /* Every floating surface shares one shape: all pickers, menus/listboxes, and Command Center. */
-${SURFACE} { border-radius: 12px !important; border-color: var(--colors-border) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important; }
+${SURFACE} { border-radius: 12px !important; border-color: var(--cp-rule) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important; }
 [data-cp-setting-menu] { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22) !important; }
 /* Dark raised sits too close to the page (1.15:1), so dark themes lift surfaces to control; light themes keep raised (white), as control is darker than the page there. */
 ${SURFACE} { background-color: var(--cp-control) !important; }
@@ -189,8 +189,11 @@ ${MENU_PICKER} > div:nth-child(2) button { min-height: 28px !important; margin: 
 [data-cp-part="composer"] { border-radius: 12px !important; padding: 14px 10px 10px 16px !important; gap: 20px !important; }
 @supports (corner-shape: squircle) { [data-cp-part="composer"] { border-radius: 28px !important; corner-shape: squircle; } }
 /* The composer's attachments (images, issues and PRs, files) take a softer corner than Paseo's 6px, in step with the composer's. */
-:is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"]) { border-radius: 10px !important; }
+:is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"]) { border-radius: 10px !important; border-color: var(--cp-rule) !important; }
+[data-testid^="composer-"][data-testid$="-attachment-pill"]:hover { border-color: var(--colors-border) !important; }
 @supports (corner-shape: squircle) { :is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"]) { border-radius: 20px !important; corner-shape: squircle; } }
+/* Each pill's remove button (the button right after it) sits on its top-right corner, smaller, instead of over the top-left one. */
+[data-testid^="composer-"][data-testid$="-attachment-pill"] + [role="button"] { top: -6px !important; left: auto !important; right: -6px !important; width: 20px !important; height: 20px !important; border-radius: 10px !important; }
 /* Fullscreen reuses the same box (from 0.17 with its toolbar hidden, not unmounted); Paseo gives it no padding there, so drop the card's. */
 [data-testid="composer-fullscreen"] [data-cp-part="composer"] { padding: 0 !important; gap: 0 !important; border-radius: 0 !important; }
 /* Paseo keeps the box two lines tall even when empty; let it size to its text instead (one line, up to 400px). */
@@ -401,6 +404,14 @@ export const NATIVE_CSS = `
 [data-cp-set="card"] { border-radius: 12px !important; }
 [data-cp-set="control"] { height: 32px !important; min-height: 32px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 8px !important; }
 :is([data-cp-set="field"], [data-cp-set="area"]) { border: 1px solid var(--cp-rule) !important; border-radius: 8px !important; background-color: var(--cp-sunken, color-mix(in srgb, var(--colors-surface0), #000 15%)) !important; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; }
+/* Outlines Paseo draws in the full border color, by test id: Command Center's header, the sessions search, the empty-state and import
+   buttons, the project cards, the worktree callout's button (drawn in the text color) and the session rows' status chips; in Settings,
+   whatever parts.ts tagged "line" (badges, icon boxes, icon buttons). The buttons and cards keep the full border as their hover step. */
+[data-testid="command-center-header"], [data-testid="sessions-search-input-container"], [data-testid^="open-project-"], [data-testid="schedules-empty-new"], [data-testid="new-workspace-import-session"], [data-testid^="worktree-setup-callout"] button, [data-testid^="worktree-setup-callout"] [role="button"], [data-testid^="agent-row-"] div, [data-cp-set="line"] { border-color: var(--cp-rule) !important; }
+/* A combobox's search header (the first box in it) divides the list with a rule; by position, as "div:has(input)" was the costliest
+   selector on a sidebar hover (every div in the app tried it). */
+[data-testid="combobox-desktop-container"] > div > div:first-child { border-color: var(--cp-rule) !important; }
+[data-testid^="open-project-"]:hover, [data-testid="schedules-empty-new"]:hover, [data-testid="new-workspace-import-session"]:hover, [data-testid^="worktree-setup-callout"] button:hover, [data-testid^="worktree-setup-callout"] [role="button"]:hover, button[data-cp-set="line"]:hover { border-color: var(--colors-border) !important; }
 /* The stand-in above is a mid grey on a light page. */
 :root:is(.light, .pluginLight) :is([data-cp-set="field"], [data-cp-set="area"]) { background-color: var(--cp-sunken, var(--colors-surface2)) !important; }
 [data-cp-set="field"] { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; }

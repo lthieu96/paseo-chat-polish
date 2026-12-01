@@ -42,6 +42,8 @@ export const MODEL_SELECTOR_CSS = `
 ${MODEL_POP} { width: 440px !important; min-width: 440px !important; max-width: 440px !important; display: grid !important; grid-template-columns: 172px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); border-radius: 12px !important; border-color: var(--cp-rule) !important; overflow: hidden !important; }
 ${MODEL_POP} > div:first-child, ${MODEL_POP} ${PICKER_ROOT} { display: contents !important; }
 ${MODEL_POP} [data-cp-part="search"] { grid-column: 1 / -1; grid-row: 1; }
+/* The search header's divider: a rule, as inside every floating surface. */
+${MODEL_POP} :is([data-cp-part="search"], [data-cp-part="search"] div) { border-color: var(--cp-rule) !important; }
 ${MODEL_POP} [data-cp-part="body"] { grid-column: 2; grid-row: 2; min-width: 0 !important; min-height: 0 !important; }
 /* Search results span every provider, so the rail steps aside, as Paseo's own does. */
 ${MODEL_POP}[data-cp-searching] [data-cp-rail] { display: none !important; }
