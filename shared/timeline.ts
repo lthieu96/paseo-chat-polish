@@ -44,6 +44,19 @@ export const prefsSchema = z.object({
   steps: z.enum(["dim", "faded", "soft", "full"]).catch("faded"),
   /** The "Copy  Text  Markdown" popup over text selected in a reply (desktop and web). */
   selectionCopy: z.enum(["on", "off"]).default("on"),
+  /** Composer extras, each on until turned off: this host's agents and models in the @ list and the attach menu (`mentions`, desktop
+   * and web for @); the prompt stash, its composer control and Cmd/Ctrl+S (`stash`); dropped files and pasted images named in the prompt
+   * at the caret, renumbered when an image goes (`fileRefs`, desktop and web); file paths in replies drawn with their type's icon and
+   * folder (`fileLinks`, desktop and web). */
+  mentions: z.enum(["on", "off"]).catch("on"),
+  stash: z.enum(["on", "off"]).catch("on"),
+  fileRefs: z.enum(["on", "off"]).catch("on"),
+  fileLinks: z.enum(["on", "off"]).catch("on"),
+  /** Letter spacing in hundredths of the font size (2 is 0.02em; tenths allowed, 1.5 is 0.015em), for interface text and for code
+   * (Paseo's [data-pmono] surfaces, code and pre); desktop and web. Set in the dashboard's Typography beside Paseo's fonts, but kept
+   * here: Paseo has no such setting. */
+  uiTracking: z.number().min(-5).max(10).catch(0),
+  codeTracking: z.number().min(-5).max(10).catch(0),
   /** Space between replies, prompts and step rows, for Paseo's items (web/restyle-css.ts) and the plugin's rows (views.tsx). */
   density: z.enum(["compact", "normal", "spacious"]).default("normal"),
   /** The icon at the start of merged, tool call and thought rows, per kind; hidden, a failed row's verb turns red instead.

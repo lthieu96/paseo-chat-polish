@@ -18,9 +18,11 @@ export interface HostAppearance {
   autoExpandReasoning: boolean;
   /** Settings → Chat → Chat display (Paseo 0.14): every call, consecutive calls grouped, or answered turns folded into a summary. */
   chatDisplay: "full" | "collapseToolCalls" | "collapseTurns";
+  /** Settings → General → Send shortcut: Enter, or Cmd/Ctrl+Enter (Enter then inserts a new line). */
+  sendShortcut: "enter" | "mod-enter";
 }
 
-export const DEFAULTS: HostAppearance = { contentSize: 15, codeSize: 12, autoExpandReasoning: false, chatDisplay: "full" };
+export const DEFAULTS: HostAppearance = { contentSize: 15, codeSize: 12, autoExpandReasoning: false, chatDisplay: "full", sendShortcut: "enter" };
 let cache: { at: number; value: HostAppearance } | undefined;
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -50,6 +52,7 @@ export function readHostAppearance(): HostAppearance {
         chatDisplay: ["full", "collapseToolCalls", "collapseTurns"].includes(String(s.chatDisplay))
           ? (s.chatDisplay as HostAppearance["chatDisplay"])
           : ["overview", "concise"].includes(String(s.toolCallDetailLevel)) || (s.toolCallDetailLevel === undefined && s.compactToolCalls === true) ? "collapseToolCalls" : "full",
+        sendShortcut: s.sendShortcut === "mod-enter" ? "mod-enter" : "enter",
       };
     }
   } catch {

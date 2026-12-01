@@ -30,7 +30,9 @@ export function addIconSet(set: string, twins: Record<string, string>) {
       document.head.appendChild(iconSetStyle);
     }
     const vars = MASK_NAMES.filter((name) => twins[name]).map((name) => `--cp-i-${name}: ${mask(twins[name]!)};`);
-    iconSetStyle.textContent += `:root[data-cp-rt-icons="${set}"] { ${vars.join(" ")} }\n`;
+    // Added as a rule, not text: rewriting the text re-parses the sets already there.
+    const sheet = (iconSetStyle as unknown as { sheet: { insertRule(rule: string, index: number): number; cssRules: { length: number } } }).sheet;
+    sheet.insertRule(`:root[data-cp-rt-icons="${set}"] { ${vars.join(" ")} }`, sheet.cssRules.length);
   }
   iconSetListeners.forEach((listener) => listener());
 }

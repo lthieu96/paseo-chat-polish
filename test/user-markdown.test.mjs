@@ -61,3 +61,46 @@ test("Command Center toggle ids are lowercase kebab-case (Paseo rejects others a
   assert.ok(ids.includes("user-code") && ids.length >= 10, `found ${ids.join(", ")}`);
   for (const id of ids) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, id);
 });
+
+test("attachment references split out of prompt text, links and plain brackets stay text", async () => {
+  const { attachmentRef, parseUserMarkdown, splitRefs } = await import("../shared/user-markdown.ts");
+  assert.equal(attachmentRef({ name: "đá.jpeg", image: 2 }), "[#2 đá.jpeg]");
+  assert.deepEqual(splitRefs("check [#1 a b.png], then [notes.md:3-9] and [link](x.md) [todo]"), [
+    { text: "check " },
+    { text: "[#1 a b.png]", ref: { name: "a b.png", image: 1 } },
+    { text: ", then " },
+    { text: "[notes.md:3-9]", ref: { name: "notes.md:3-9" } },
+    { text: " and [link](x.md) [todo]" },
+  ]);
+  assert.equal(parseUserMarkdown("no refs [here]"), null);
+  assert.ok(parseUserMarkdown("see [#1 a.png]"));
+  // Each switch alone: references without code formatting, code without reference chips.
+  assert.deepEqual(parseUserMarkdown("`x` and [#1 a.png]", { code: false }), [{ kind: "text", parts: [{ text: "`x` and " }, { text: "[#1 a.png]", ref: { name: "a.png", image: 1 } }] }]);
+  assert.equal(parseUserMarkdown("see [#1 a.png]", { refs: false }), null);
+  assert.deepEqual(parseUserMarkdown("`x` [#1 a.png]", { refs: false }), [{ kind: "text", parts: [{ text: "x", code: true }, { text: " [#1 a.png]" }] }]);
+  assert.equal(parseUserMarkdown("`x` [#1 a.png]", { code: false, refs: false }), null);
+});
+
+test("file paths in replies: folders, lines, and bare names only when the type is known", async () => {
+  const { parseFilePath } = await import("../shared/user-markdown.ts");
+  const known = (name) => /\.(ts|md|json)$/.test(name);
+  assert.deepEqual(parseFilePath("server/auth/login.ts:42-58", known), { name: "login.ts", dir: "server/auth", lines: "L42–58" });
+  assert.deepEqual(parseFilePath("README.md", known), { name: "README.md", dir: "", lines: "" });
+  assert.deepEqual(parseFilePath("src/app.vue#L12", known), { name: "app.vue", dir: "src", lines: "L12" });
+  assert.deepEqual(parseFilePath("~/notes/todo.txt:4:2", known), { name: "todo.txt", dir: "~/notes", lines: "L4" });
+  for (const text of ["item.id", "client.rpc", "v0.18.2", "src/", "https://x.dev/a.ts", "two words.ts", "src/Makefile"]) assert.equal(parseFilePath(text, known), null, text);
+});
+
+test("removing an image drops its references and renumbers the ones after it", async () => {
+  const { dropImageRef } = await import("../shared/user-markdown.ts");
+  const prompt = "check [#1 a.png] vs [#2 b.png], again [#1 a.png] and [#3 c.png]\n[results.csv]";
+  assert.equal(dropImageRef(prompt, 1), "check vs [#1 b.png], again and [#2 c.png]\n[results.csv]");
+  assert.equal(dropImageRef(prompt, 3), "check [#1 a.png] vs [#2 b.png], again [#1 a.png] and\n[results.csv]");
+  assert.equal(dropImageRef("[#2 x.png] first\n[#2 x.png] second", 2), "first\nsecond");
+});
+
+test("a restored prompt's image references move past the images already attached", async () => {
+  const { shiftImageRefs } = await import("../shared/user-markdown.ts");
+  assert.equal(shiftImageRefs("[#1 a.png] vs [#2 b.png] in [x.ts]", 2), "[#3 a.png] vs [#4 b.png] in [x.ts]");
+  assert.equal(shiftImageRefs("[#1 a.png]", 0), "[#1 a.png]");
+});

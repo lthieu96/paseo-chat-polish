@@ -69,6 +69,25 @@ export const PRESETS: Preset[] = [
     syntax: "github-light",
   },
   {
+    // Apple's own light palette (apple.com and the system apps): white canvas, #f5f5f7 panels, #1d1d1f ink rather than black, #6e6e73
+    // secondary text and the system blue, so the window sits with Finder, Notes and Safari. The sidebar is the grouped background.
+    id: "macos",
+    name: "macOS",
+    appearance: "light",
+    colors: {
+      background: "#ffffff",
+      foreground: "#1d1d1f",
+      raised: "#f5f5f7",
+      control: "#ececf0",
+      border: "#e5e5ea", // systemGray5: Paseo fills your messages with the border color, and #d2d2d7 read heavy there
+      accent: "#0071e3",
+      mutedForeground: "#6e6e73",
+      ring: "#a1a1a6",
+    },
+    sidebar: "#f2f2f7",
+    syntax: "github-light",
+  },
+  {
     id: "dusk",
     name: "Dusk",
     appearance: "dark",

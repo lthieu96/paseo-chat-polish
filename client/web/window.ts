@@ -197,6 +197,19 @@ ${W} [${WIN}="ws-label"] { font-size: 11.5px !important; letter-spacing: 0.02em;
 ${W} [${WIN}="ws-title"] { font-size: 13px !important; }
 ${W} [data-testid="sidebar-workspace-timestamp"] { font-size: 11.5px !important; }
 
+/* Project icons as macOS app icons, kept fairly flat: a squircle, lit from above (a faint highlight fading into a slightly darker foot),
+   a bright top edge and a small shadow. A lettered icon is the plugin's to light; an uploaded one keeps its own art and only takes the
+   shape and the shadow (drop-shadow, which follows a transparent logo rather than its box). The icon sits in a display: contents wrapper
+   (Unistyles') inside the status box. Nothing here matches by descendants of the icon: a rule like "icon:not(:has(img)) > *" is checked
+   against every element on each hover and cost ~5ms a row. */
+${W} :is([data-testid="project-icon-only"], [data-testid^="project-status-indicator-"]) > div > :first-child > :first-child { border-radius: 28% !important; overflow: hidden; }
+@supports (corner-shape: squircle) { ${W} :is([data-testid="project-icon-only"], [data-testid^="project-status-indicator-"]) > div > :first-child > :first-child { border-radius: 50% !important; corner-shape: squircle; } }
+${W} :is([data-testid="project-icon-only"], [data-testid^="project-status-indicator-"]) > div > :first-child > :first-child:not(:has(> img)) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.08) 100%) !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3), inset 0 -0.5px 0 rgba(0, 0, 0, 0.1), 0 0.5px 1px rgba(0, 0, 0, 0.18) !important;
+}
+${W} :is([data-testid="project-icon-only"], [data-testid^="project-status-indicator-"]) > div > :first-child > :first-child:has(> img) { filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.18)); }
+
 /* Header and tabs: medium title, faint project name; the active tab raised, the others faint. */
 ${W} [${WIN}="header"], ${W} [data-testid="workspace-tabs-row"] { border-bottom-color: var(--cp-w-hair) !important; }
 ${W} [${WIN}="header"][data-cp-empty] { border-bottom-color: transparent !important; }

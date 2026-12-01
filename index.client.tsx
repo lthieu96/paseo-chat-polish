@@ -1,5 +1,5 @@
 import type { PluginTimelineData } from "@getpaseo/plugin";
-import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginComposer, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { copyText, useToast, type ToastApi } from "@getpaseo/plugin/client/ui";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
@@ -14,12 +14,14 @@ import { currentLanguage, followLocale, t } from "./client/i18n";
 import { isPhone, polishesChat, rememberedPhoneChat, rememberPhoneChat } from "./client/phone";
 import { bindPrefsSaving, currentPrefs, savePrefs, setPrefs, subscribePrefs } from "./client/prefs";
 import { bindThemeRegistry, currentTheme, registerTheme, subscribeTheme } from "./client/theme-registry";
-import { addIconSet, bindPromptKeys, centerControlText, clampUserMessages, renderUserMarkdown, iconTwins, jumpToPrompt, openAgentIds, paintSidebar, subagentPaneShown, tagWindow, redrawDiagrams, setCompactHandler, readHostAppearance, restyleNative, selectionCopyMenu, setLanguage, followThemeColors, stackImages, setRailProviders, setRichText, stylePluginViews, nativeIconSet, watchDom } from "./client/web";
+import { addIconSet, bindPromptKeys, centerControlText, clampUserMessages, renderUserMarkdown, iconTwins, jumpToPrompt, openAgentIds, paintSidebar, subagentPaneShown, tagWindow, redrawDiagrams, setCompactHandler, readHostAppearance, restyleNative, selectionCopyMenu, setLanguage, followThemeColors, stackImages, fileChips, setLetterSpacing, setRailProviders, setRichText, stylePluginViews, nativeIconSet, watchDom, composerMentions, composerNear } from "./client/web";
 import { getTheme, THEME_CATALOG_ID, themeSchema } from "./shared/theme";
 import { getIconSet, getPrefs, type Prefs } from "./shared/timeline";
 import { HtmlItem, ImagesItem, NoticeItem, StackViewerHost, PlanItem, RecapItem, StepsItem, ThoughtItem, TodoItem, ToolItem } from "./client/views";
 import { htmlData, htmlSchema } from "./client/html";
 import { recapSchema } from "./shared/recap";
+import { AGENT_SOURCE, MODEL_SOURCE, searchAgents, searchModels } from "./shared/composer";
+import { bindStash, ComposerBridge, StashControl, toggleStash } from "./client/stash";
 
 const KIND = "chat-polish";
 
@@ -62,6 +64,7 @@ export default function contribute(client: PluginClientContext) {
     retransform();
     addCommands();
     addToggles();
+    addSources();
   });
   const unbindTheme = bindThemeRegistry(client);
   // Register the default right away, then swap in the theme saved from the dashboard.
@@ -80,9 +83,53 @@ export default function contribute(client: PluginClientContext) {
   const unrestyle = restyleNative(() => currentPrefs().nativeStyle === "design", { render: (source) => client.rpc(renderDiagram, { source }), on: () => currentPrefs().diagrams === "pele" });
   const unstylePluginViews = stylePluginViews();
   const uncenter = centerControlText();
-  const unmarkdown = renderUserMarkdown(() => currentPrefs().userMarkdown === "on");
+  const unmarkdown = renderUserMarkdown(() => ({ code: currentPrefs().userMarkdown === "on", refs: currentPrefs().fileRefs === "on" }));
+  const unfiles = fileChips();
   const unclamp = clampUserMessages(() => currentPrefs().userMessages === "clamp");
-  const unselect = selectionCopyMenu(() => currentPrefs().selectionCopy === "on");
+  const unselect = selectionCopyMenu(
+    () => currentPrefs().selectionCopy === "on",
+    async (text, reply) => {
+      // The composer of the reply's own pane.
+      const composer = composerNear<PluginComposer>(reply);
+      if (!composer) return;
+      const block = text.trim().split("\n").map((line) => (line.trim() ? `> ${line}` : ">")).join("\n");
+      const prompt = composer.prompt.trim() ? composer.prompt.replace(/\n*$/, "\n\n") : "";
+      const next = `${prompt}${block}\n\n`;
+      composer.setPrompt(next);
+      await composer.focus({ selection: { start: next.length, end: next.length } }).catch(() => undefined);
+    },
+  );
+  // Other agents and models, from the composer's attach menu or (web) an @ popup beside Paseo's own @ file list.
+  let removeSources: Array<() => void> = [];
+  const addSources = () => {
+    removeSources.forEach((remove) => void remove());
+    removeSources = currentPrefs().mentions === "off" ? [] : [
+      client.addAttachmentSource({ id: AGENT_SOURCE, title: t("composer.agentsTitle"), icon: "MessagesSquare", pickerTitle: t("composer.agentsPicker"), searchPlaceholder: t("composer.agentsSearch"), search: searchAgents }),
+      client.addAttachmentSource({ id: MODEL_SOURCE, title: t("composer.modelsTitle"), icon: "Cpu", pickerTitle: t("composer.modelsPicker"), searchPlaceholder: t("composer.modelsSearch"), search: searchModels }),
+    ];
+  };
+  addSources();
+  const unbindStash = bindStash((contract, input) => client.rpc(contract, input));
+  const unmentions = composerMentions<PluginComposer>({
+    on: (feature) => currentPrefs()[feature] === "on",
+    search: async (query) => {
+      const [agents, models] = await Promise.all([client.rpc(searchAgents, { query }), client.rpc(searchModels, { query })]);
+      return { agents: agents.items, models: models.items };
+    },
+    pick: ({ composer, sourceId, item, start, end }) => {
+      // The typed @query becomes the name, so the prompt still reads naturally; the attachment carries the reference.
+      const label = `@${item.title} `;
+      composer.setPrompt(composer.prompt.slice(0, start) + label + composer.prompt.slice(end));
+      composer.addAttachment({ sourceId, item });
+      void composer.focus({ selection: { start: start + label.length, end: start + label.length } }).catch(() => undefined);
+    },
+    stash: (composer, node) => {
+      toggleStash(composer, node).then(
+        (done) => done === "saved" && toast()?.show?.(t("stash.saved")),
+        (error: unknown) => console.warn("[chat-polish] Prompt stash failed", error),
+      );
+    },
+  });
   const unstack = stackImages();
   const unicons = nativeIconSet(() => currentPrefs().iconSet);
 
@@ -251,7 +298,7 @@ export default function contribute(client: PluginClientContext) {
   });
   // Prefs Paseo's own rows follow too reach the restyle as <html> attributes.
   // A window style switch re-tags the window chrome (tagWindow skips it while the style is "paseo").
-  const markRoot = (p: Prefs) => (setRichText({ ...p.richText, images: p.images, stacks: p.nativeStyle === "design" ? p.imageStacks : "off", stackopen: p.imageStackOpen, steps: p.steps, density: p.density === "normal" ? "a" : p.density, window: p.windowStyle === "paseo" ? "a" : p.windowStyle, "icon-steps": p.rowIcons.steps === "hide" ? "hide" : "a", "icon-tool": p.rowIcons.tool === "hide" ? "hide" : "a", loader: p.loader === "dots" ? "a" : p.loader, "loader-size": p.loaderSize === "s" ? "a" : p.loaderSize, icons: p.iconSet === "lucide" ? "a" : p.iconSet }), setLanguage(currentLanguage()), tagWindow([]));
+  const markRoot = (p: Prefs) => (setRichText({ ...p.richText, images: p.images, stacks: p.nativeStyle === "design" ? p.imageStacks : "off", stackopen: p.imageStackOpen, steps: p.steps, density: p.density === "normal" ? "a" : p.density, window: p.windowStyle === "paseo" ? "a" : p.windowStyle, "icon-steps": p.rowIcons.steps === "hide" ? "hide" : "a", "icon-tool": p.rowIcons.tool === "hide" ? "hide" : "a", loader: p.loader === "dots" ? "a" : p.loader, "loader-size": p.loaderSize === "s" ? "a" : p.loaderSize, icons: p.iconSet === "lucide" ? "a" : p.iconSet, filelinks: p.fileLinks === "on" ? "a" : "off" }), setLetterSpacing(p.uiTracking, p.codeTracking), setLanguage(currentLanguage()), tagWindow([]));
   markRoot(currentPrefs());
   // The chosen icon set comes from the daemon once, the first time it's picked.
   const requestedIcons = new Set<string>();
@@ -269,7 +316,12 @@ export default function contribute(client: PluginClientContext) {
   };
   loadIcons();
   let diagrams = currentPrefs().diagrams;
+  let mentions = currentPrefs().mentions;
   const unsubscribePrefs = subscribePrefs(() => {
+    if (mentions !== currentPrefs().mentions) {
+      mentions = currentPrefs().mentions;
+      addSources();
+    }
     earlyPhoneChat = undefined;
     rememberPhoneChat(currentPrefs().phoneChat);
     markRoot(currentPrefs());
@@ -379,6 +431,8 @@ export default function contribute(client: PluginClientContext) {
   client.addSettingsScreen({ id: "dashboard", title: "Chat Polish", icon: sidebarIcon, Component: SettingsDashboard });
   client.addSidebarHeaderItem({ id: "dashboard", title: "Chat Polish", Component: DashboardItem });
   client.addComposerItem({ id: "toast", Component: ToastLender });
+  client.addComposerItem({ id: "stash", Component: StashControl });
+  client.addComposerItem({ id: "composer-bridge", Component: ComposerBridge });
   return () => {
     clearImageCache();
     unsetCompact();
@@ -398,7 +452,11 @@ export default function contribute(client: PluginClientContext) {
     uncenter();
     unclamp();
     unmarkdown();
+    unfiles();
     unselect();
+    unmentions();
+    unbindStash();
+    removeSources.forEach((remove) => void remove());
     unstack();
     unicons();
     unsubscribeProviders();

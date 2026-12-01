@@ -13,6 +13,8 @@ import { browserStatus, installBrowser, openHtml, removeBrowser, storedPage } fr
 import { applyUpdate, checkUpdate } from "./shared/update";
 import { checkForUpdate, installUpdate } from "./server/update";
 import { latestTurn } from "./server/turn";
+import { dropStash, listStash, pushStash, searchAgents, searchModels, stashImages } from "./shared/composer";
+import { dropStashItem, listStashItems, pushStashItem, readStashImages, searchAgentItems, searchModelItems } from "./server/composer";
 
 export default function contribute(server: PluginServerContext) {
   const theme = server.registerSettings(themeSettings);
@@ -46,6 +48,12 @@ export default function contribute(server: PluginServerContext) {
     const providers = await paseo.config.get().then(({ config }) => config.providers, () => undefined);
     return { ...request, config: withHtmlTool(request.config, tool, baseProvider(request.config.provider, providers)) };
   });
+  server.handle(searchAgents, searchAgentItems);
+  server.handle(searchModels, searchModelItems);
+  server.handle(listStash, listStashItems);
+  server.handle(pushStash, pushStashItem);
+  server.handle(dropStash, dropStashItem);
+  server.handle(stashImages, readStashImages);
   server.handle(checkUpdate, () => checkForUpdate());
   server.handle(applyUpdate, () => installUpdate());
   server.addHook("agent.turn.after", async (event, { paseo }) => {

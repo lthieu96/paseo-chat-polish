@@ -8,13 +8,14 @@ declare function setTimeout(cb: () => void, ms: number): number;
 declare const innerWidth: number;
 
 const SELECT_CSS = `
-[data-cp-select] { position: fixed; z-index: 10000; display: flex; align-items: center; gap: 1px; padding: 3px; border: 1px solid var(--colors-border); border-radius: 8px; background-color: var(--cp-control, var(--colors-surface2)); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); animation: cp-pop 40ms ease-out; transform-origin: bottom center; transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+[data-cp-select] { position: fixed; z-index: 10000; display: flex; align-items: center; gap: 1px; padding: 3px; border: 1px solid var(--cp-rule, var(--colors-border)); border-radius: 8px; background-color: var(--cp-control, var(--colors-surface2)); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); animation: cp-pop 40ms ease-out; transform-origin: bottom center; transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 /* Grows from the selection it points at; after "Copied" it fades out rather than vanishing (other dismissals stay instant). */
 [data-cp-select][data-cp-below] { transform-origin: top center; }
 [data-cp-select][data-cp-leaving] { opacity: 0; pointer-events: none; }
 :root:is(.light, .pluginLight) [data-cp-select] { background-color: var(--cp-raised, var(--colors-surface1)); }
 [data-cp-select] > span { padding: 0 4px 0 7px; color: var(--cp-muted, var(--colors-foreground-muted)); font-size: 12px; }
 [data-cp-select] > button { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--cp-fg, var(--colors-foreground)); font-family: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+[data-cp-select] > i { width: 1px; align-self: stretch; margin: 3px 2px; background-color: var(--cp-rule, var(--colors-border)); }
 [data-cp-select] > button:hover { background-color: color-mix(in srgb, var(--cp-control, var(--colors-surface2)), var(--cp-fg, var(--colors-foreground)) 12%); }
 `;
 const REPLY = '[data-testid="assistant-message"]';
@@ -32,9 +33,9 @@ type SelDoc = {
 /**
  * Selecting text in a reply shows "Copy  Text  Markdown" above it. Markdown is what ⌘C already copies (Paseo's
  * copy handler on replies turns the selection into markdown), so that button just runs a copy; plain text
- * swaps in the selection's rendered text. Returns cleanup.
+ * swaps in the selection's rendered text. "Quote" hands the selection to `quote`, which adds it to that pane's composer. Returns cleanup.
  */
-export function selectionCopyMenu(enabled: () => boolean) {
+export function selectionCopyMenu(enabled: () => boolean, quote?: (text: string, reply: DomElement) => void) {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   const selDoc = document as unknown as SelDoc;
   const style = document.createElement("style");
@@ -98,6 +99,14 @@ export function selectionCopyMenu(enabled: () => boolean) {
           setTimeout(() => menu === m && hide(), 120);
         }, 700);
       });
+      m.appendChild(button);
+    }
+    if (quote) {
+      m.appendChild(document.createElement("i"));
+      const button = document.createElement("button");
+      button.textContent = t("web.quote");
+      const text = sel.toString();
+      button.addEventListener("click", () => (hide(), quote(text, reply)));
       m.appendChild(button);
     }
     selDoc.body.appendChild(m);

@@ -79,7 +79,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           checks.previewAttachmentsTagged = bubbleOf('a14').hasAttribute('data-cp-attach') && row14.dataset.cpPart === 'att-files' && row14.parentElement.hasAttribute('data-cp-attach-body') && !row14.nextElementSibling.hasAttribute('data-cp-part');
           shapes.remove(); await wait();
           // Code in the user's own messages: drawn in place of Paseo's string, redrawn after React resets it, put back when off.
-          let mdOn = true; const unmd = web.renderUserMarkdown(() => mdOn);
+          let mdOn = true; const unmd = web.renderUserMarkdown(() => ({ code: mdOn, refs: mdOn }));
           const mdBox = document.createElement('section');
           const fence = 'Trace:\\n\\n\\x60\\x60\\x60ts\\nconst a = 1;\\n\\x60\\x60\\x60\\n\\nsee \\x60foo\\x60';
           mdBox.innerHTML = '<div data-testid="user-message"><div><div><div><div><div data-message-text="true" id="mdA"></div></div></div></div></div></div><div data-testid="user-message"><div><div><div><div><div data-message-text="true" id="mdB">plain 3*4 text</div></div></div></div></div></div>';

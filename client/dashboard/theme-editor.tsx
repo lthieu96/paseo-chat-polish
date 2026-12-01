@@ -13,12 +13,15 @@ import { canSetAppTheme, DEFAULTS, PASEO_FONT_STACKS } from "../web";
 import { Grid, Notice, SectionHead, Segmented, SQUIRCLE_CARD } from "./controls";
 import { PASEO_DARK, PASEO_LIGHT, PASEO_THEMES, type PaseoTheme } from "./paseo-themes";
 
-/** Fonts and sizes as Paseo's Settings → Appearance keeps them; empty fonts are the system default. */
+/** Fonts and sizes as Paseo's Settings → Appearance keeps them (empty fonts are the system default), and the plugin's letter spacing
+ * (hundredths of an em, kept in its prefs). */
 export interface Typography {
   uiFont: string;
   contentSize: number;
   monoFont: string;
   codeSize: number;
+  uiTracking: number;
+  codeTracking: number;
 }
 
 const sameColors = (a: ThemeDraft["colors"], b: ThemeDraft["colors"]) => TOKENS.every((t) => a[t].toLowerCase() === b[t].toLowerCase());
@@ -61,19 +64,38 @@ const STEPPER = 104;
 
 const input = (s: ReturnType<typeof useStyles>, c: PluginTheme["colors"]) => ({ ...s.target, color: c.foreground, backgroundColor: c.surface0, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c), borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 });
 
-function Stepper({ theme, value, label, onChange }: { theme: PluginTheme; value: number; label: string; onChange(v: number): void }) {
+/** − and + by `step`, or a number typed in the middle (kept to `decimals` places and the range once it loses focus or Enter is pressed). */
+function Stepper({ theme, value, label, onChange, min = 8, max = 32, step: by = 1, decimals = 0, format = String }: { theme: PluginTheme; value: number; label: string; onChange(v: number): void; min?: number; max?: number; step?: number; decimals?: number; format?(v: number): string }) {
   const s = useStyles(theme);
   const c = theme.colors;
   const t = useT();
-  const step = (icon: string, by: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={t(by < 0 ? "themeEditor.decrease" : "themeEditor.increase", { label })} onPress={() => onChange(Math.min(32, Math.max(8, value + by)))} style={{ width: 28, height: FIELD - 2, alignItems: "center", justifyContent: "center" }}>
+  // What's typed, while the field has focus.
+  const [typed, setTyped] = useState<string | undefined>();
+  const fit = (v: number) => Math.min(max, Math.max(min, Number(v.toFixed(decimals))));
+  const commit = () => {
+    const n = Number((typed ?? "").replace(",", ".").replace("%", "").trim());
+    if (typed?.trim() && Number.isFinite(n)) onChange(fit(n));
+    setTyped(undefined);
+  };
+  const step = (icon: string, sign: number) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={t(sign < 0 ? "themeEditor.decrease" : "themeEditor.increase", { label })} onPress={() => onChange(fit(value + sign * by))} style={{ width: 28, height: FIELD - 2, alignItems: "center", justifyContent: "center" }}>
       <Icon name={icon} size={13} color={c.foregroundMuted} />
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", width: STEPPER, height: FIELD, borderRadius: 8, borderWidth: 1, borderColor: ruleColor(c), backgroundColor: c.surface0 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", width: "100%", height: FIELD, borderRadius: 8, borderWidth: 1, borderColor: ruleColor(c), backgroundColor: c.surface0 }}>
       {step("Minus", -1)}
-      <Text style={[s.target, { flex: 1, textAlign: "center", color: c.foreground, fontVariant: ["tabular-nums"] }]}>{value}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        value={typed ?? format(value)}
+        onFocus={() => setTyped(String(value))}
+        onChangeText={setTyped}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        selectTextOnFocus
+        keyboardType="numbers-and-punctuation"
+        style={[s.target, { flex: 1, minWidth: 0, height: FIELD - 2, padding: 0, borderWidth: 0, backgroundColor: "transparent", textAlign: "center", color: c.foreground, fontVariant: ["tabular-nums"] }, { outlineStyle: "none" } as object]}
+      />
       {step("Plus", 1)}
     </View>
   );
@@ -85,7 +107,7 @@ function TypographySection({ theme, typo, setTypo }: { theme: PluginTheme; typo:
   const c = theme.colors;
   const t = useT();
   const field = (label: string, key: "uiFont" | "monoFont", mono: boolean) => (
-    <View style={{ flex: 1, gap: 4 }}>
+    <View style={{ gap: 4 }}>
       <Text style={[s.small, { fontSize: 12 }]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
@@ -100,31 +122,61 @@ function TypographySection({ theme, typo, setTypo }: { theme: PluginTheme; typo:
       />
     </View>
   );
+  // The size and spacing share a line under the font, each as wide as it may be up to a stepper's comfortable width.
+  const cell = { flex: 1, minWidth: STEPPER, maxWidth: 200, gap: 4 } as const;
   const size = (label: string, key: "contentSize" | "codeSize") => (
-    <View style={{ width: STEPPER, gap: 4 }}>
+    <View style={cell}>
       <Text style={[s.small, { fontSize: 12 }]} numberOfLines={1}>
         {label}
       </Text>
       <Stepper theme={theme} value={typo[key]} label={label} onChange={(v) => setTypo({ ...typo, [key]: v })} />
     </View>
   );
+  // Hundredths of an em, shown as a percent of the font size.
+  const tracking = (key: "uiTracking" | "codeTracking") => (
+    <View style={cell}>
+      <Text style={[s.small, { fontSize: 12 }]} numberOfLines={1}>
+        {t("themeEditor.letterSpacing")}
+      </Text>
+      <Stepper theme={theme} value={typo[key]} label={t("themeEditor.letterSpacing")} min={-5} max={10} step={0.5} decimals={1} format={(v) => (v > 0 ? `+${v}%` : `${v}%`)} onChange={(v) => setTypo({ ...typo, [key]: v })} />
+    </View>
+  );
+  // Level with the font field, under its label.
   const box = (children: ReactNode) => (
-    <View style={{ width: FIELD, height: FIELD, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.surface2 }}>{children}</View>
+    <View style={{ width: FIELD, height: FIELD, marginTop: 20, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.surface2 }}>{children}</View>
+  );
+  // A font on its own line, the full width (font names run long); its size and letter spacing on the line under it.
+  const row = (sample: ReactNode, font: ReactNode, sizes: ReactNode, first: boolean) => (
+    <View style={[{ flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14 }, first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ruleColor(c) }]}>
+      {box(sample)}
+      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+        {font}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{sizes}</View>
+      </View>
+    </View>
   );
   return (
     <View style={{ gap: 10 }}>
       <SectionHead theme={theme} title={t("themeEditor.section.typography")} hint={t("themeEditor.typographyHint")} />
       <View {...SQUIRCLE_CARD} style={{ borderRadius: 10, backgroundColor: c.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: ruleColor(c) }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 12 }}>
-          {box(<Text style={[s.title, { fontSize: 15 }, { "--paseo-ui-font": typo.uiFont || PASEO_FONT_STACKS.ui } as object]}>Ag</Text>)}
-          {field(t("themeEditor.interfaceFont"), "uiFont", false)}
-          {size(t("themeEditor.contentSize"), "contentSize")}
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ruleColor(c) }}>
-          {box(<Text {...PMONO} style={[s.code, { fontSize: 15, color: c.foreground }, { fontFamily: typo.monoFont || PASEO_FONT_STACKS.mono }]}>{"{}"}</Text>)}
-          {field(t("themeEditor.codeFont"), "monoFont", true)}
-          {size(t("themeEditor.codeSize"), "codeSize")}
-        </View>
+        {row(
+          <Text style={[s.title, { fontSize: 15 }, { "--paseo-ui-font": typo.uiFont || PASEO_FONT_STACKS.ui } as object]}>Ag</Text>,
+          field(t("themeEditor.interfaceFont"), "uiFont", false),
+          <>
+            {size(t("themeEditor.contentSize"), "contentSize")}
+            {tracking("uiTracking")}
+          </>,
+          true,
+        )}
+        {row(
+          <Text {...PMONO} style={[s.code, { fontSize: 15, color: c.foreground }, { fontFamily: typo.monoFont || PASEO_FONT_STACKS.mono }]}>{"{}"}</Text>,
+          field(t("themeEditor.codeFont"), "monoFont", true),
+          <>
+            {size(t("themeEditor.codeSize"), "codeSize")}
+            {tracking("codeTracking")}
+          </>,
+          false,
+        )}
       </View>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
         <View style={{ height: 17, justifyContent: "center" }}>
