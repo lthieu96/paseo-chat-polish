@@ -112,8 +112,10 @@ export function tagWindow(roots: DomElement[]) {
         }
     }
     // Tags from a copy of the plugin that ran before an update (or before 0.16 moved the header) stay on the page until it reloads:
-    // the header's wrapper framed as the panel, and the pane painted as the window behind it.
-    const stale = [...Array.from(panel.querySelectorAll(`[${WIN}="panel"]`)), ...(panel.hasAttribute("data-cp-win-bg") ? [panel] : [])];
+    // the header's wrapper framed as the panel, and the pane painted as the window behind it. A split ("Open to the side") moves the
+    // header under a wrapper that becomes the panel; closing it puts the header back in the pane, inside that still-tagged wrapper.
+    const outer = panel.parentElement?.closest(`[${WIN}="panel"]`);
+    const stale = [...Array.from(panel.querySelectorAll(`[${WIN}="panel"]`)), ...(outer ? [outer] : []), ...(panel.hasAttribute("data-cp-win-bg") ? [panel] : [])];
     if (stale.length) writes.push(() => stale.forEach((el) => (el === panel ? el.removeAttribute("data-cp-win-bg") : el.removeAttribute(WIN))));
     if (panel.getAttribute(WIN) === "panel") continue;
     const row = findRow(panel);
@@ -213,6 +215,8 @@ ${W} :is([data-testid="project-icon-only"], [data-testid^="project-status-indica
 /* Header and tabs: medium title, faint project name; the active tab raised, the others faint. */
 ${W} [${WIN}="header"], ${W} [data-testid="workspace-tabs-row"] { border-bottom-color: var(--cp-w-hair) !important; }
 ${W} [${WIN}="header"][data-cp-empty] { border-bottom-color: transparent !important; }
+/* The line between split panes is the same hairline as the rule under the tabs (Paseo draws it in the full border color). */
+${W} [data-testid="workspace-split-resize-handle"] { background-color: var(--cp-w-hair) !important; }
 /* The title keeps the theme's text color: the brighter --cp-w-strong read too loud next to the chat. */
 ${W} [data-testid="workspace-header-title"] { font-weight: 500 !important; color: var(--colors-foreground) !important; }
 ${W} [data-testid="workspace-header-subtitle"] { color: var(--cp-w-faint) !important; }

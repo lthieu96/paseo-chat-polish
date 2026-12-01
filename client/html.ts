@@ -3,8 +3,8 @@ import { z } from "zod";
 import { isHtmlTool, readHeights, readPageId } from "../shared/html.ts";
 
 // `heights`: width → height pairs the daemon measured when it checked the page, sorted by width; absent on pages it couldn't check, pages
-// published with force, and older ones. `stored`: set only when Paseo cut the page to fit the timeline, to the id html_render stored the
-// whole page under, or null for a page published before it stored them.
+// published with force, and older ones. `stored`: set only when Paseo cut the page to fit the timeline or the agent passed a file's path
+// (then `html` is empty), to the id html_render stored the whole page under, or null for a page published before it stored them.
 export const htmlSchema = z.object({
   title: z.string(),
   html: z.string(),
@@ -24,12 +24,15 @@ export function htmlData(item: AgentTimelineItem): HtmlData | undefined {
   if (item.type !== "tool_call" || item.status !== "completed" || !isHtmlTool(item.name)) return undefined;
   // The call's own shape, whatever detail type the provider chose for a tool it doesn't recognise.
   const { detail } = item;
-  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown } | null | undefined;
+  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown; path?: unknown } | null | undefined;
   const output = ("output" in detail ? detail.output : undefined) as { isError?: unknown } | null | undefined;
-  if (typeof input?.html !== "string" || output?.isError === true) return undefined;
+  const html = typeof input?.html === "string" && input.html !== "" ? input.html : undefined;
+  // A page published from a file has only its path in the call: the chat shows the copy html_render stored.
+  const fromFile = html === undefined && typeof input?.path === "string" && input.path !== "";
+  if ((html === undefined && !fromFile) || output?.isError === true) return undefined;
   const heights = readHeights(output);
-  const cut = CUT.test(input.html);
-  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: input.html, ...(heights && { heights }), ...(cut && { stored: readPageId(output) ?? null }) };
+  const cut = fromFile || CUT.test(html!);
+  return { title: typeof input!.title === "string" && input!.title.trim() ? input!.title.trim() : "Page", html: html ?? "", ...(heights && { heights }), ...(cut && { stored: readPageId(output) ?? null }) };
 }
 
 /**

@@ -67,6 +67,21 @@ test("local images: found by absolute path in quotes or url(), swapped for data,
   assert.equal(inlineImages("<p>none</p>", new Map()), "<p>none</p>");
 });
 
+test("local images: the file a reference names, as the frame would load it; comments and printed paths are not images", () => {
+  const paths = (html) => localImages(html).map((image) => image.path);
+  // An attribute is a URL, so %20 is a space, and it holds character references; a script or style keeps both as written.
+  assert.deepEqual(paths('<img src="/a/my%20shot.png"><img src="/a/a&amp;b.png"><img src="/a/&#x41;.png">'), ["/a/my shot.png", "/a/a&b.png", "/a/A.png"]);
+  assert.deepEqual(paths(`<script>load("/a/a&amp;b.png")</script><style>i{background:url(/a/x%41.png)}</style>`), ["/a/a&amp;b.png", "/a/xA.png"]);
+  assert.deepEqual(paths('<img src="file:///a/b%20c.png"><img src="file:///C:/x.png">'), ["/a/b c.png", "C:/x.png"]);
+  // A commented-out image, or a path the page only prints, is no reference; a > inside a quoted attribute doesn't end the tag.
+  assert.deepEqual(paths('<!-- <img src="/a/old.png"> --><p>saved to "/a/x.png"</p><img alt="a > b" src="/a/y.png">'), ["/a/y.png"]);
+  // A decoded network path is never read; a bad escape keeps the path as written.
+  assert.deepEqual(paths('<img src="/%2Fhost/share/x.png"><img src="/a/100%.png">'), ["/a/100%.png"]);
+  // Inlining swaps the reference as written, keyed by the file it names.
+  const html = '<p>"/a/my%20shot.png"</p><img src="/a/my%20shot.png">';
+  assert.equal(inlineImages(html, new Map([["/a/my shot.png", "data:image/png;base64,AA"]])), '<p>"/a/my%20shot.png"</p><img src="data:image/png;base64,AA">');
+});
+
 test("frame messages: keys and links are read only in their own shape", () => {
   assert.deepEqual(frameKey({ type: "cp-html-key", key: "k", code: "KeyK", metaKey: true }), { key: "k", code: "KeyK", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false });
   assert.equal(frameKey({ type: "cp-html-key", key: 1, code: "x" }), undefined);
@@ -153,10 +168,29 @@ test("MCP over HTTP: lists the tool, rejects vh pages, accepts a good one; confi
     assert.deepEqual(await readStoredPage({ id: "0".repeat(64) }), { html: null });
     const reject = async (html) => (await ask(5, "tools/call", { name: "html_render", arguments: { title: "t", html, force: true } })).result;
     assert.match((await reject('<div style="min-height:100dvh"></div>')).content[0].text, /viewport height unit \(100dvh\)/);
+    // vb and vmax follow the frame's height too, and a sign or an exponent doesn't hide a length; vmin and class names pass.
+    for (const css of ["+100vh", "1e2vh", "100vmax", "50vb", "-50svh"]) assert.ok((await reject(`<style>.a{height:${css}}</style>`)).content[0].text.includes(`viewport height unit (${css})`), css);
+    assert.equal((await reject("<style>.h-100vh{width:50vmin}</style>")).isError, false);
     assert.match((await reject("<script>\nconst a = {;\n</script>")).content[0].text, /^Script 1 has a syntax error on its line 2/);
     assert.equal((await reject('<script type="module">import x from "https://x"</script><script type="application/json">{"a":</script>')).isError, false);
     assert.match((await reject('<img src="/nope/missing.png">')).content[0].text, /could not be read: \/nope\/missing\.png/);
     assert.equal((await reject(`<img src="${join(process.cwd(), "images", "icon.png")}">`)).isError, false);
+
+    // A page passed by its file's path: read, checked and stored like html, so the chat shows the copy from when it was published.
+    const file = join(process.env.PASEO_HOME, "page.html");
+    await writeFile(file, "<p>From a file</p>");
+    const byPath = async (args) => (await ask(6, "tools/call", { name: "html_render", arguments: { title: "t", force: true, ...args } })).result;
+    const fromFile = await byPath({ path: file, html: null });
+    assert.equal(fromFile.isError, false);
+    assert.deepEqual(await readStoredPage({ id: readPageId(fromFile) }), { html: "<p>From a file</p>" });
+    assert.deepEqual(htmlData(call("chat_polish.html_render", { title: "t", path: file }, { detail: { type: "unknown", input: { title: "t", path: file }, output: fromFile } })), { title: "t", html: "", stored: readPageId(fromFile) });
+    await writeFile(file, "<style>.a{height:100vmax}</style>");
+    assert.match((await byPath({ path: file })).content[0].text, /viewport height unit \(100vmax\)/);
+    assert.match((await byPath({ path: "page.html" })).content[0].text, /^path must be the absolute path of an \.html file/);
+    assert.match((await byPath({ path: join(process.cwd(), "package.json") })).content[0].text, /^path must be the absolute path of an \.html file/);
+    assert.match((await byPath({ path: join(process.env.PASEO_HOME, "gone.html") })).content[0].text, /gone\.html could not be read/);
+    assert.match((await byPath({ path: file, html: "<p>x</p>" })).content[0].text, /^Pass either html or path, not both/);
+    assert.match((await byPath({})).content[0].text, /^Pass a complete HTML document as html, or the absolute path/);
 
     // A page for the system browser, from the same server.
     const { url } = await openHtmlPage({ html: "<p>hi</p>" });
@@ -238,6 +272,61 @@ test("page check: lays the page out in a browser and names what a reader would s
   // A page whose script never yields is a problem to fix, not a check that couldn't run; the next check runs as usual.
   assert.match((await checkPage("<script>for (;;) {}</script>")).problems.join("\n"), /didn't finish loading within 15s/);
   assert.deepEqual((await checkPage("<p>after</p>")).problems, []);
+});
+
+test("frame boot: a page's scrolling and focus stay inside its frame, and growth off-screen is still reported", async (t) => {
+  const { headlessShell } = await import("../server/headless-shell.ts");
+  const { launch } = await import("../server/page-check.ts");
+  const shell = headlessShell();
+  if (!shell && process.env.CI) assert.fail("no headless shell");
+  if (!shell) return t.skip("the headless shell isn't installed: download it from the dashboard's HTML pages tab");
+  // A tall page: a label at its top for an input far down, a scrolling box of its own, and a target at the bottom.
+  const body = `<label for="far" style="display:block;height:40px">Label</label><div id="box" style="height:100px;overflow:auto"><div style="height:500px"></div><p id="inner">inner</p></div>
+<div style="height:1400px"></div><input id="far"><div id="target" style="height:20px">target</div>
+<script>addEventListener("message", (e) => { if (e.data === "blur") document.activeElement.blur(); if (e.data === "siv") { target.scrollIntoView(); parent.postMessage({ y: scrollY }, "*"); }
+if (e.data === "focus") far.focus(); if (e.data === "inner") { inner.scrollIntoView(); parent.postMessage({ box: box.scrollTop }, "*"); } });</script>`;
+  const framed = (id, height, html) => `<iframe id="${id}" sandbox="${FRAME_SANDBOX}" style="display:block;width:700px;height:${height}px;border:0" srcdoc="${html.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"></iframe><div style="height:2000px"></div>`;
+  // A chat that scrolls, with the page fitted (a), a frame shorter than it as in full screen (d), the page without the boot script (control),
+  // and a page that grows a second after it loads (b), all well below the chat's view.
+  const chat = `<div id="chat" style="height:600px;overflow:auto"><div style="height:2000px"></div>${framed("a", 1800, htmlPage(body, ""))}${framed("d", 200, htmlPage(body, ""))}${framed("control", 1800, body)}${framed("b", 100, htmlPage('<div style="height:100px"></div><script>setTimeout(() => { const d = document.createElement("div"); d.style.height = "300px"; document.body.append(d); }, 1000)</script>', ""))}</div>
+<script>window.got = []; window.heights = []; addEventListener("message", (e) => (e.source === b.contentWindow ? heights.push(e.data.height) : got.push(e.data)));</script>`;
+  const profile = await mkdtemp(join(tmpdir(), "cp-frame-"));
+  await writeFile(join(profile, "chat.html"), `<!doctype html><body style="margin:0">${chat}</body>`);
+  const { child, send } = launch(shell, profile);
+  try {
+    const { targetId } = await send("Target.createTarget", { url: `file://${profile}/chat.html` });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const js = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId)).result.value;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // Asks a frame to act with the chat scrolled to `top`, then reads where the chat ended up and what the page answered.
+    const act = async (frame, message, top = 0) => {
+      await js(`chat.scrollTop = ${top}; got.length = 0; ${frame}.contentWindow.postMessage("blur", "*"); ${frame}.contentWindow.postMessage("${message}", "*")`);
+      await wait(300);
+      return { chat: await js("chat.scrollTop"), page: await js("got.find((d) => d.y !== undefined || d.box !== undefined)") };
+    };
+    await wait(500);
+    // Without the boot script the page scrolls the chat to its target, so a still chat below means the boot script kept it there.
+    assert.ok((await act("control", "siv")).chat > 2000);
+    assert.equal((await act("a", "siv")).chat, 0);
+    assert.equal((await act("a", "focus")).chat, 0);
+    // The page's own scrolling box and, in a frame shorter than the page, the page itself still scroll to the element.
+    assert.deepEqual(await act("a", "inner"), { chat: 0, page: { box: 418 } });
+    const short = await act("d", "siv");
+    assert.equal(short.chat, 0);
+    assert.ok(short.page.y > 1000);
+    // A real click on the label, with the page's top in view: its input takes focus, the chat stays.
+    await act("a", "none", 1500);
+    const frame = await js("JSON.stringify(a.getBoundingClientRect())").then(JSON.parse);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: frame.x + 30, y: frame.y + 20, button: "left", clickCount: 1 }, sessionId);
+    await wait(300);
+    assert.equal(await js("chat.scrollTop"), 1500);
+    // Page b grew a second after it loaded, all the while far below the chat's view, where Chrome skips its ResizeObserver: the timers
+    // after load reported the new height anyway.
+    await wait(1000);
+    assert.deepEqual(await js("heights"), [100, 400]);
+  } finally {
+    child.kill();
+  }
 });
 
 test("the plugin never downloads the headless browser on its own: only the dashboard's install call does", async () => {

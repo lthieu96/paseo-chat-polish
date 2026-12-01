@@ -2,8 +2,7 @@ import type { AgentSessionConfig } from "@getpaseo/protocol/agent-types";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join } from "node:path";
 import { Script } from "node:vm";
 import { HTML_PREVIEW_TOOL, HTML_SERVER, HTML_TOOL, heightsLine, localImages, pageIdLine } from "../shared/html.ts";
 import { headlessShell } from "./headless-shell.ts";
@@ -15,9 +14,10 @@ const DESCRIPTION = `Show a finished HTML page inline in this chat, above your r
 
 Page
 - One self-contained HTML document with inline <style> and <script>. Prefer inline SVG or canvas; load a library from an https CDN only when it saves real work.
+- Write the page to an .html file and pass its absolute path as path, not the page as html: fixing what a check finds is then an edit to the file, not a rewrite.
 - Local images (screenshots, generated images): write their absolute paths, as in src="/abs/shot.png" or CSS url(/abs/bg.webp). PNG, JPEG, GIF or WebP up to 12 MB; the chat inlines them.
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones) and aligned with your text. No page background, no outer card, border or title banner, and no horizontal padding on the outermost element. Use fluid widths.
-- Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
+- Content sets the height. Never use vh, vb or vmax units or height:100% on html or body; give charts and canvases fixed pixel heights.
 
 Theme
 These CSS variables follow the user's theme live. Use only them for color, never hard-coded values; a canvas or chart library reads them with getComputedStyle(document.documentElement).getPropertyValue("--fg").
@@ -28,6 +28,16 @@ Built-in styles (prefer them to custom CSS)
 
 Style
 At most three font sizes, spacing in multiples of 4px, one accent color, series colors only for data. Right-align numbers in tables; label axes and units. Animations run 150 to 300ms ease-out and respect prefers-reduced-motion. Simulations size the canvas by devicePixelRatio, offer Play, Pause, Reset and sliders for the key parameters, draw a meaningful first frame, and pause while off-screen (IntersectionObserver).
+
+Charts
+- The title states the takeaway ("Turns tripled after 0.18"); the subtitle names the measure and period.
+- Draw the series the title is about in --chart-1 and series shown for comparison in --muted. With up to four lines, label each at its end instead of a legend.
+- Light gridlines in --border, and no frame or card around a single chart. Mark an event with a thin dashed rule and a short label.
+- Bars sorted, with each value at its bar's end; "Other" last.
+- A tooltip or hover panel opens beside what it describes, never over the data.
+
+Mockups
+- Draw every icon as inline SVG (Lucide-style strokes); never leave an empty icon box or button.
 
 Follow the layout rules in your instructions: you never see the page, so nothing may rely on hand-picked coordinates. The tool lays the page out at 700 and 360px before showing it; when it finds script errors, overlapping or cut-off text, overflow or a moving height, it shows nothing and returns them for you to fix.`;
 
@@ -54,7 +64,7 @@ Your reply
 After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
-const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
+const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page; give both tools the same file path, so the page is written once. Skip it for plain layouts.`;
 
 const TOOL = {
   name: HTML_TOOL,
@@ -63,24 +73,32 @@ const TOOL = {
     type: "object",
     properties: {
       title: { type: "string", description: "Short name for the page" },
-      html: { type: "string", description: "A complete, self-contained HTML document" },
+      html: { type: "string", description: "A complete, self-contained HTML document, if you don't pass path" },
+      path: { type: "string", description: "Absolute path to an .html file holding the page, instead of html. The chat keeps the page as it is when published." },
       force: { type: "boolean", description: "Publish without the layout check. Only when a check reported problems you made on purpose." },
     },
-    required: ["title", "html"],
+    required: ["title"],
   },
   annotations: { title: "Render HTML", readOnlyHint: true },
 };
 const PREVIEW = {
   name: HTML_PREVIEW_TOOL,
-  description: `Lay an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and get back what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide. Optional: ${HTML_TOOL} runs the same checks itself, and previewing means writing the page twice. Use it for what the checks can't judge (canvas drawings, dense SVG, a look you need to see), then publish the page with ${HTML_TOOL}.`,
-  inputSchema: { type: "object", properties: { html: { type: "string", description: "A complete, self-contained HTML document" } }, required: ["html"] },
+  description: `Lay an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and get back what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide. Optional: ${HTML_TOOL} runs the same checks itself. Use it for what the checks can't judge (canvas drawings, dense SVG, a look you need to see), then publish the page with ${HTML_TOOL}: pass the same path, so the page is written once and fixed in place.`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      html: { type: "string", description: "A complete, self-contained HTML document, if you don't pass path" },
+      path: { type: "string", description: "Absolute path to an .html file holding the page, instead of html" },
+    },
+  },
   annotations: { title: "Preview HTML", readOnlyHint: true },
 };
 // The frame grows to fit the page, so a size that follows the viewport grows it again and again. Only stylesheets and style attributes are
 // scanned, so a page that mentions the unit in its text passes; comments match first so their contents are skipped.
 const CSS_SOURCE = /<!--[\s\S]*?(?:-->|$)|<style\b[^>]*(?:>|$)([\s\S]*?)(?:<\/style\s*>|$)|\sstyle\s*=\s*(?:"([^"]*)(?:"|$)|'([^']*)(?:'|$)|([^\s>]+))/gi;
-// The lookbehind skips base64 runs, such as an inlined image that happens to contain "1vh".
-const VIEWPORT = /(?<![\w.+/])(?:\d+(?:\.\d+)?|\.\d+)[sld]?vh(?![\w-])/i;
+// vb and vmax follow the frame's height too; vmin stays, as the frame's width caps it. The lookbehind skips base64 runs (an inlined image
+// that happens to contain "1vh") and names like `.h-100vh`, while signed and scientific-notation lengths (+100vh, 1e2vh) still count.
+const VIEWPORT = /(?<![\w.+/\\-])[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?[sld]?v(?:h|b|max)(?![\w-])/i;
 const viewportUnit = (html: string) => {
   for (const [, sheet, double, single, bare] of html.matchAll(CSS_SOURCE)) {
     const found = VIEWPORT.exec(sheet ?? double ?? single ?? bare ?? "")?.[0];
@@ -114,17 +132,37 @@ function scriptError(html: string) {
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 async function imageError(html: string) {
   const paths = [...new Set(localImages(html).map((image) => image.path))];
-  const sizes = await Promise.all(paths.map((path) => stat(path.startsWith("file://") ? fileURLToPath(path) : path).then((info) => (info.isFile() ? info.size : -1), () => -1)));
+  const sizes = await Promise.all(paths.map((path) => stat(path).then((info) => (info.isFile() ? info.size : -1), () => -1)));
   const missing = paths.filter((_, i) => sizes[i]! < 0);
   if (missing.length) return `These local images could not be read: ${missing.join(", ")}. Use absolute paths to existing image files, or remove them.`;
   const large = paths.find((_, i) => sizes[i]! > MAX_IMAGE_BYTES);
   return large ? `${large} is over 12 MB; use a smaller image.` : undefined;
 }
 
+const MAX_PAGE_CHARS = 200000;
+
+/** The page a call passes, as html or by the path of an .html file, or what's wrong with it. */
+async function pageSource({ html, path }: { html?: unknown; path?: unknown }): Promise<string | { error: string }> {
+  // Some providers send null or "" for an argument they leave out.
+  if (html != null && html !== "" && path != null && path !== "") return { error: "Pass either html or path, not both." };
+  if (typeof path === "string" && path !== "") {
+    if (!isAbsolute(path) || !/\.html?$/i.test(path)) return { error: `path must be the absolute path of an .html file, not ${JSON.stringify(path)}.` };
+    const info = await stat(path).catch(() => undefined);
+    if (!info?.isFile()) return { error: `${path} could not be read.` };
+    // UTF-8 takes at most 4 bytes a character, so a bigger file is over the limit without reading it.
+    if (info.size > MAX_PAGE_CHARS * 4) return { error: `${path} is over 200,000 characters; make it smaller.` };
+    html = await readFile(path, "utf8").catch(() => undefined);
+    if (html === undefined) return { error: `${path} could not be read.` };
+  }
+  if (typeof html !== "string" || !html.trim()) return { error: "Pass a complete HTML document as html, or the absolute path of an .html file as path." };
+  if (html.length > MAX_PAGE_CHARS) return { error: "The page is over 200,000 characters; make it smaller." };
+  return html;
+}
+
 interface RpcMessage {
   id?: unknown;
   method?: unknown;
-  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; force?: unknown } };
+  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; path?: unknown; force?: unknown } };
 }
 
 /**
@@ -140,10 +178,12 @@ export async function mcpAnswer(m: RpcMessage) {
   // html_preview while the headless shell is installed; without it pages go out unchecked and there's nothing to preview them in.
   if (m.method === "tools/list") return result({ tools: headlessShell() ? [TOOL, PREVIEW] : [TOOL] });
   if (m.method !== "tools/call") return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } };
-  const html = m.params?.arguments?.html;
   const preview = m.params?.name === PREVIEW.name;
-  if ((m.params?.name !== TOOL.name && !preview) || typeof html !== "string" || !html.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
-  if (html.length > 200000) return text("The page is over 200,000 characters; make it smaller.", true);
+  if (m.params?.name !== TOOL.name && !preview) return text(`Unknown tool; call ${HTML_TOOL} or ${HTML_PREVIEW_TOOL}.`, true);
+  const html = await pageSource(m.params?.arguments ?? {});
+  if (typeof html !== "string") return text(html.error, true);
+  const path = m.params?.arguments?.path;
+  const fromFile = typeof path === "string" && path !== "";
   const vh = viewportUnit(html);
   const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || scriptError(html) || (await imageError(html));
   if (preview) return result(previewAnswer(problem, await checkPage(html)));
@@ -155,7 +195,9 @@ export async function mcpAnswer(m: RpcMessage) {
   const shown = "Shown to the reader above your reply. Don't say it's shown and don't describe it; reply in one or two sentences with what it doesn't say: a takeaway, a caveat or a next step.";
   // The browser is there but the check didn't run (it couldn't start, or failed): the agent should know nothing vouched for the page.
   const unchecked = !check && m.params?.arguments?.force !== true && headlessShell();
-  const stored = await savePage(html).then(pageIdLine, (error: unknown) => console.warn("[chat-polish] couldn't store the page", error));
+  const stored = await savePage(html).then(pageIdLine, (error: unknown) => void console.warn("[chat-polish] couldn't store the page", error));
+  // A page from a file isn't in the call's input, so the stored copy is the only one the chat can show.
+  if (fromFile && !stored) return text("The page couldn't be stored for the chat to show; pass it as html instead.", true);
   return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, check && heightsLine(check.heights), stored].filter(Boolean).join("\n\n"));
 }
 

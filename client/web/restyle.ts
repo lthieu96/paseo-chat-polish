@@ -13,6 +13,7 @@ import { runningRemoved, tagParts } from "./parts";
 import { NATIVE_CSS } from "./restyle-css";
 import { markBlocks, RICH_TEXT_CSS } from "./rich-text";
 import { tagWindow, WINDOW_CSS } from "./window";
+import { SOURCE_VIEW_CSS, tagSourceView } from "./source-view";
 
 declare const document: WebDocument;
 declare const MutationObserver: MutationObserverClass;
@@ -139,7 +140,7 @@ export function restyleNative(enabled: () => boolean, pele?: PeleDiagrams) {
       if (!enabled()) return off();
       if (!style) {
         style = document.createElement("style");
-        style.textContent = NATIVE_CSS + RICH_TEXT_CSS + MODEL_SELECTOR_CSS + WINDOW_CSS + ICON_VARS.join("\n");
+        style.textContent = NATIVE_CSS + RICH_TEXT_CSS + MODEL_SELECTOR_CSS + WINDOW_CSS + SOURCE_VIEW_CSS + ICON_VARS.join("\n");
         document.head.appendChild(style);
         setAppearanceVars();
         const sheet = (style as unknown as { sheet?: { cssRules: ArrayLike<CssRuleLike> } }).sheet;
@@ -150,6 +151,7 @@ export function restyleNative(enabled: () => boolean, pele?: PeleDiagrams) {
       }
       tagParts(roots);
       tagWindow(roots);
+      tagSourceView(roots);
       markBlocks(roots);
       decoratePopovers(roots);
       watchHoverCards(roots);

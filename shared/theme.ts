@@ -88,6 +88,26 @@ export const PRESETS: Preset[] = [
     syntax: "github-light",
   },
   {
+    // T3 Code's Iris (pingdotgg/t3code packages/shared/src/themePalettes.ts, oklch converted to hex): violet-tinted greys, plum ink.
+    // Its placeholder matches its muted text; ring is lighter so Paseo's faint text and placeholders stay a step below muted.
+    // T3's magenta send button (#a82c87) is left out: Paseo has one accent.
+    id: "iris",
+    name: "Iris",
+    appearance: "light",
+    colors: {
+      background: "#f8f7f9", // canvas
+      foreground: "#241523", // text
+      raised: "#f0eff2", // surfaceRaised
+      control: "#edeaf4", // secondary
+      border: "#d6d1de", // border
+      accent: "#7253b9", // accent
+      mutedForeground: "#726874", // mutedForeground
+      ring: "#9d94a0",
+    },
+    sidebar: "#edeaf4", // sidebar
+    syntax: "github-light",
+  },
+  {
     id: "dusk",
     name: "Dusk",
     appearance: "dark",
