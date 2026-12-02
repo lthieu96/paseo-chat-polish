@@ -108,6 +108,25 @@ export const PRESETS: Preset[] = [
     syntax: "github-light",
   },
   {
+    // Zed's Delta: the app's own light theme as zed.dev embeds it (data-app-theme="delta"), warm green-tinted greys.
+    // Its accent (#5c78e2) gives white text 4.0:1, so the same hue a step darker is used.
+    id: "delta",
+    name: "Delta",
+    appearance: "light",
+    colors: {
+      background: "#f7f7f4", // editor background
+      foreground: "#242529", // text
+      raised: "#f0f1ee", // surface background
+      control: "#e7e8e5", // window background
+      border: "#ced1cb", // border
+      accent: "#5068c8",
+      mutedForeground: "#58585a", // text muted
+      ring: "#7e8086", // text placeholder
+    },
+    sidebar: "#ecedea", // panel background
+    syntax: "github-light",
+  },
+  {
     id: "dusk",
     name: "Dusk",
     appearance: "dark",
