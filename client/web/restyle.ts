@@ -98,12 +98,16 @@ function guardRules(rules: ArrayLike<CssRuleLike>) {
 // Paseo 0.15 opens menus through element.animate (WEB_CONTENT_ENTERING_KEYFRAMES in menu-overlay.tsx, 150ms), which CSS can't shorten, so
 // the call is cut to the 40ms the restyle gives every surface. Matched by its keyframes; if Paseo changes them, menus keep its 150ms.
 const MENU_ENTRANCE = "scale(0.97)";
-type Animatable = { animate(keyframes: unknown, options?: unknown): unknown };
+// Paseo 0.19 blinks the working indicator's dots through element.animate too, which would win over the plugin's cp-dots CSS animation.
+const WORKING_DOT = '[data-testid="turn-working-indicator"] [data-testid="synced-loader-dot"]';
+type Animatable = { animate(keyframes: unknown, options?: unknown): unknown; matches?(selector: string): boolean };
 function quickMenus(enabled: () => boolean) {
   const proto = (globalThis as unknown as { Element?: { prototype: Animatable } }).Element?.prototype;
   if (!proto) return () => {};
   const inherited = proto.animate;
   proto.animate = function (this: Animatable, keyframes: unknown, options?: unknown) {
+    // An idle Animation: Paseo sets its startTime and cancels it like the real one.
+    if (enabled() && this.matches?.(WORKING_DOT)) return new (globalThis as unknown as { Animation: new () => unknown }).Animation();
     const entrance = typeof options === "number" && enabled() && (keyframes as { transform?: unknown[] } | null)?.transform?.[0] === MENU_ENTRANCE;
     return inherited.call(this, keyframes, entrance ? Math.min(options, 40) : options);
   };

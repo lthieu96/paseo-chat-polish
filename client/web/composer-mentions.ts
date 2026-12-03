@@ -22,7 +22,7 @@ declare const ResizeObserver: new (cb: () => void) => { observe(target: unknown)
 type El = DomElement & { prepend(el: DomElement): void; scrollIntoView(options: { block: "nearest" }): void };
 type Field = DomElement & { value: string; selectionStart: number | null; selectionEnd: number | null };
 type Files = { files?: ArrayLike<{ name: string; type: string }>; getData?(type: string): string };
-type Ev = { target: unknown; type?: string; dataTransfer?: Files | null; clipboardData?: Files | null; key?: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; isComposing?: boolean; isTrusted?: boolean; preventDefault(): void; stopImmediatePropagation(): void };
+type Ev = { target: unknown; type?: string; dataTransfer?: Files | null; clipboardData?: Files | null; key?: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; isComposing?: boolean; isTrusted?: boolean; defaultPrevented?: boolean; preventDefault(): void; stopImmediatePropagation(): void };
 type Doc = { addEventListener(type: string, l: (e: Ev) => void, capture?: boolean): void; removeEventListener(type: string, l: (e: Ev) => void, capture?: boolean): void; body: DomElement };
 
 export type MentionResults = { agents: PluginAttachmentItem[]; models: PluginAttachmentItem[] };
@@ -393,27 +393,33 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
     const field = root?.querySelector("textarea") as Field | null | undefined;
     if (!data || !composer || !field) return;
     let images = root!.querySelectorAll(IMAGE_PILL).length;
-    const refs: string[] = [];
+    // Each reference with whether Paseo surely attaches its file.
+    const refs: Array<[string, boolean]> = [];
     if (e.type === "drop") {
       try {
         const file = (JSON.parse(data.getData?.(WORKSPACE_FILE) || "null") as { attachment?: { path?: string; selection?: { kind: string; startLine?: number; endLine?: number } } } | null)?.attachment;
         const range = file?.selection?.kind === "line_range" ? `:${file.selection.startLine}-${file.selection.endLine}` : "";
-        if (file?.path) refs.push(attachmentRef({ name: file.path + range }));
+        if (file?.path) refs.push([attachmentRef({ name: file.path + range }), true]);
       } catch {
         // Not a drag from Paseo's file tree.
       }
     }
     for (const file of Array.from(data.files ?? [])) {
       const image = RASTER.test(file.type);
-      // Paseo attaches pasted images only.
-      if (image || e.type === "drop") refs.push(attachmentRef({ name: file.name, image: image ? ++images : undefined }));
+      refs.push([attachmentRef({ name: file.name, image: image ? ++images : undefined }), image || e.type === "drop"]);
     }
     if (!refs.length) return;
     const at = field.selectionStart ?? field.value.length;
     // A space on either side, unless one is already there.
     const space = (char: string | undefined) => (char && !/\s/.test(char) ? " " : "");
-    const text = `${space(field.value[at - 1])}${refs.join(" ")}${space(field.value[field.selectionEnd ?? at] ?? "x")}`;
-    setTimeout(() => (composer as unknown as { insertText(text: string): void }).insertText(text), 0);
+    const before = space(field.value[at - 1]);
+    const after = space(field.value[field.selectionEnd ?? at] ?? "x");
+    // Runs after Paseo's own paste listener. Paseo 0.19 on the web attaches every pasted file and then cancels the paste; desktop and
+    // older versions attach pasted images only.
+    setTimeout(() => {
+      const picked = refs.filter(([, sure]) => sure || e.defaultPrevented).map(([ref]) => ref);
+      if (picked.length) (composer as unknown as { insertText(text: string): void }).insertText(`${before}${picked.join(" ")}${after}`);
+    }, 0);
   };
   const events: Array<[string, (e: Ev) => void]> = [["input", onInput], ["keydown", onKey], ["keyup", onCaret], ["mouseup", onCaret], ["focusout", onBlur], ["scroll", () => place()], ["drop", onFiles], ["paste", onFiles]];
   for (const [type, l] of events) doc.addEventListener(type, l, true);

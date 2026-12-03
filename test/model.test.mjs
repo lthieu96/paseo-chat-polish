@@ -213,13 +213,13 @@ test("latest turn: one whole-turn tail page, filtered to the turn, skipping plug
       return { entries: all.slice(all.findIndex((e) => e.turnId === last)) };
     },
   };
-  assert.deepEqual((await latestTurn(timeline, "t-3")).map((i) => i.detail.command), ["now"]);
+  assert.deepEqual((await latestTurn(timeline, "t-3")).items.map((i) => i.detail.command), ["now"]);
   // A null turnId falls back to the newest entry's turn.
-  assert.deepEqual((await latestTurn(timeline, null)).map((i) => i.detail.command), ["now"]);
+  assert.deepEqual((await latestTurn(timeline, null)).items.map((i) => i.detail.command), ["now"]);
   // A newer turn started before the read: nothing to recap.
-  assert.deepEqual(await latestTurn(timeline, "t-2"), []);
+  assert.deepEqual((await latestTurn(timeline, "t-2")).items, []);
   all.splice(-2);
-  const items = await latestTurn(timeline, "t-2");
+  const { items } = await latestTurn(timeline, "t-2");
   assert.equal(items.length, 450);
   assert.equal(items[0].detail.command, "c0");
   assert.deepEqual(calls.at(-1), { direction: "tail", limit: 1, projection: "canonical", wholeTurns: true });
