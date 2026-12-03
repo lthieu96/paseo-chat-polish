@@ -12,7 +12,7 @@ import { baseProvider, closeLocalServer, openHtmlPage, readStoredPage, startHtml
 import { browserStatus, installBrowser, openHtml, removeBrowser, storedPage } from "./shared/html";
 import { applyUpdate, checkUpdate } from "./shared/update";
 import { checkForUpdate, installUpdate } from "./server/update";
-import { latestTurn } from "./server/turn";
+import { latestTurn, newerPromptBefore } from "./server/turn";
 import { dropStash, listStash, pushStash, searchAgents, searchModels, stashImages } from "./shared/composer";
 import { dropStashItem, listStashItems, pushStashItem, readStashImages, searchAgentItems, searchModelItems } from "./server/composer";
 
@@ -61,11 +61,15 @@ export default function contribute(server: PluginServerContext) {
     if (current.status === "ready" && current.values.recap === "off") return;
     // Paseo 0.13 sends turn_ended with an empty timeline, so fetch the turn instead.
     const agent = paseo.agents.ref(event.agent.id);
-    const data = recapData(await latestTurn(agent.timeline, event.turnId), event.agent.cwd);
+    const turn = await latestTurn(agent.timeline, event.turnId);
+    const data = recapData(turn.items, event.agent.cwd);
     if (!data) return;
     // turnId can be null or repeat across turns, and a reused id replaces the older row, so the end time keeps each recap.
     const id = `recap-${Date.now()}`;
-    await agent.timeline.append({ type: "plugin", id, kind: "chat-polish-recap", version: 1, data });
+    const row = { type: "plugin" as const, id, kind: "chat-polish-recap", version: 1 };
+    const { seq } = await agent.timeline.append({ ...row, data });
+    // Landed after the queued messages, at the top of the next turn: empty it in place (a reused id keeps the row's position), which draws nothing.
+    if (await newerPromptBefore(agent.timeline, turn.turnId, seq)) await agent.timeline.append({ ...row, data: { files: [], commands: 0, failed: [] } });
   });
   return () => closeLocalServer();
 }

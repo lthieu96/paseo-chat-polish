@@ -22,8 +22,8 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   // The block of New workspace, History, Search… with the rule under it.
   ['[data-testid="sidebar-global-new-workspace"]', (el) => el.parentElement?.parentElement?.parentElement, "nav"],
   ['[data-testid="sidebar-display-preferences-menu"]', (el) => el.parentElement?.parentElement?.parentElement?.firstElementChild, "ws-label"],
-  // A workspace row's title, beside its status indicator.
-  ['[data-testid^="workspace-status-indicator-"]', (el) => el.nextElementSibling?.firstElementChild?.firstElementChild, "ws-title"],
+  // A workspace row's title. The display preferences menu's "title source" options share the prefix.
+  ['[data-testid^="sidebar-workspace-title-"]:not([data-testid^="sidebar-workspace-title-source"])', (el) => el, "ws-title"],
   // Desktop: with the Explorer closed, its toggle sits in a titlebar slot (absolute, pointer-events none) positioned against the window, not the
   // panel. With the Explorer open the same testID is a plain button in the Explorer, which has no such ancestor.
   ['[data-testid="workspace-explorer-toggle"]', (el) => {

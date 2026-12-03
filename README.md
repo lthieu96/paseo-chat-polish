@@ -46,7 +46,7 @@ The Theme page previews code too. The Code tab draws the same rows the chat uses
 
 ## Install
 
-Requires Paseo 0.18.2 or later (on Paseo 0.16–0.18.1, install v0.16.4; on Paseo 0.12–0.15, v0.14.2; on Paseo 0.11, v0.2.5), with Node.js 20.9+ and npm available on the **daemon host**. For a remote host, install prerequisites there. Paseo prepares the locked dependencies and image thumbnail support automatically.
+Requires Paseo 0.19.0 or later (on Paseo 0.18.2–0.18.x, install v0.19.1; on Paseo 0.16–0.18.1, v0.16.4; on Paseo 0.12–0.15, v0.14.2; on Paseo 0.11, v0.2.5), with Node.js 20.9+ and npm available on the **daemon host**. For a remote host, install prerequisites there. Paseo prepares the locked dependencies and image thumbnail support automatically.
 
 ### From the Paseo app
 

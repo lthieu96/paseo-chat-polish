@@ -36,8 +36,11 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   // Paseo's "View diagram" button, the sibling after a diagram's source block.
   ['[data-paseo-markdown-language="mermaid"]', (el) => el.nextElementSibling, "diagram-toggle"],
   [CHIP, (el) => el, "chip"],
-  // A queued message: the card around its text and its edit / send-now buttons.
-  ['button[aria-label="Edit queued message"]', (el) => el.parentElement?.parentElement, "queued"],
+  // A queued message: the card around its text and its edit / send-now buttons (up to Paseo 0.18).
+  ['button[aria-label="Edit queued message"]', (el) => (el.parentElement?.parentElement?.getAttribute("role") === "listitem" ? null : el.parentElement?.parentElement), "queued"],
+  // Paseo 0.19: a list item of the queue list above the composer, in the same chat-rail lane as the input. Found by structure, not by its
+  // localized labels, and an agent's queued message has no Edit button.
+  ['ul[role="list"] > li[role="listitem"]', (el) => (el.closest("[data-chat-rail-lane]")?.querySelector('[data-testid="message-input-root"]') ? el : null), "queued"],
   // The composer's box: the textarea's nearest ancestor whose last child is the toolbar. Its depth differs by version (0.12 added
   // wrappers above and below it), and the attach button is missing in terminal mode, so neither works as a fixed anchor.
   ['[data-testid="message-input-root"] textarea', (el) => {
@@ -255,7 +258,8 @@ const toggleAttr = (el: DomElement | null | undefined, name: string, on: boolean
  * animation plugin-views.ts defines).
  */
 function markRunning(label: DomElement) {
-  const running = label.children.length > 1 && !!label.querySelector('[style*="background-image"]');
+  // Paseo 0.19 lays a label-shimmer overlay over it; earlier versions a copy with a gradient background.
+  const running = label.children.length > 1 && !!label.querySelector('[data-testid="label-shimmer"], [style*="background-image"]');
   toggleAttr(label.closest(ROW), "data-cp-running", running);
   toggleAttr(label, "data-cp-running-label", running);
   if (!running) label.removeAttribute("data-cp-swap");

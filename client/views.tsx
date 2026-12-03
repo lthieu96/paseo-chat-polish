@@ -1401,6 +1401,8 @@ export function RecapItem({ item, theme }: PluginTimelineItemProps<Recap>) {
   const { files, commands, failed } = item.data;
   const [open, toggle] = useDisclosure(false);
   const [hovered, setHovered] = useState(false);
+  // Emptied by the daemon when it landed after queued messages (index.server.ts).
+  if (!files.length && !failed.length) return null;
   const added = files.reduce((n, f) => n + f.added, 0);
   const removed = files.reduce((n, f) => n + f.removed, 0);
   const text = [s.meta, { marginLeft: 0, fontSize: 12 }];

@@ -42,7 +42,7 @@ export function markBlocks(roots: DomElement[]) {
   }
 }
 
-/** Sets the plugin's UI language on <html>, for the few strings the injected CSS has to word itself ("Copy", "Queued"). */
+/** Sets the plugin's UI language on <html>, for the few strings the injected CSS has to word itself ("Copy"). */
 export function setLanguage(language: string) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
   document.documentElement.setAttribute("data-cp-lang", language);

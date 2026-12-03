@@ -1,5 +1,5 @@
 // File paths in replies drawn as files: Pierre's icon for the type, the name as a link, then its folder and lines (no badge).
-// Paseo's own element stays (it already opens the file on click); the plugin only adds attributes, and CSS draws the chip from them.
+// Paseo's own link stays (it opens the file on click); the plugin only adds attributes, and CSS draws the chip from them.
 import { Platform } from "react-native";
 import { parseFilePath } from "../../shared/user-markdown";
 import { watchDom, within, type DomElement, type WebDocument } from "./dom";
@@ -69,7 +69,9 @@ function mark(el: DomElement) {
     for (const name of ATTRS) el.removeAttribute(name);
     return;
   }
-  const text = el.textContent ?? "";
+  // Only code Paseo wrapped in a link opens on click; a name it couldn't resolve (a bare file outside the workspace) stays plain code,
+  // or the chip reads as a dead link. Read as "" so a later wrap in a link changes the cached text and re-marks it.
+  const text = el.tagName === "CODE" && !el.closest("a") ? "" : el.textContent ?? "";
   if (el.getAttribute(SRC) === text) return;
   el.setAttribute(SRC, text);
   const path = parseFilePath(text, known);

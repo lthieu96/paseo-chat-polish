@@ -54,7 +54,6 @@ const WRENCH_MASK = icon("Wrench", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1
 // The merged steps row's icon (views.tsx StepsItem), at the 1.5 stroke Paseo draws its icons with.
 const LIST_TREE_MASK = icon("ListTree", '<g stroke-width="1.5"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></g>');
 const SUMMARY_ICON = `[data-testid="turn-summary"] > ${ROW_ICON}`;
-const CLOCK_MASK = icon("Clock", '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16.5 12"/>');
 const REDRAW_MASK = icon("RefreshCw", '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
 // Paseo renders a popover once hidden (inline opacity 0, or parked at -9999px) to measure it, then places it. Animating
 // that first frame would override the hiding and flash the popover in the window corner, so motion starts once placed.
@@ -82,11 +81,8 @@ ${BUBBLE} { transition: box-shadow 0.6s ease-out; }
 ${WORKING_DOTS}
 ${LOADERS}
 
-/* Queued messages: a dashed "not sent yet" row with a clock and label, quiet 26px icon actions; send-now keeps the accent. */
+/* Queued messages: a dashed "not sent yet" row, quiet 26px icon actions; send-now keeps the accent. */
 [data-cp-part="queued"] { min-height: 36px !important; padding: 0 6px 0 12px !important; gap: 8px !important; align-items: center !important; box-sizing: border-box !important; border: 1px dashed var(--cp-rule) !important; border-radius: 12px !important; background-color: transparent !important; }
-[data-cp-part="queued"]::before { content: ""; order: -2; flex-shrink: 0; width: 13px; height: 13px; background-color: var(--cp-muted); -webkit-mask: ${CLOCK_MASK} center / contain no-repeat; mask: ${CLOCK_MASK} center / contain no-repeat; }
-[data-cp-part="queued"]::after { content: "Queued"; order: -1; flex-shrink: 0; font-size: 11px; color: var(--cp-muted); }
-:root[data-cp-lang="zh"] [data-cp-part="queued"]::after { content: "已排队"; }
 [data-cp-part="queued"] > div:first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px !important; color: var(--cp-fg) !important; }
 [data-cp-part="queued"] > div:last-child { gap: 0 !important; align-items: center !important; }
 /* The actions are matched by position (edit, then send-now): Paseo builds differ in their tags and labels. */
@@ -100,6 +96,14 @@ ${LOADERS}
 [data-cp-part="queued"] > div:last-child > :last-child:is(:disabled, [aria-disabled="true"]) :is(svg, svg *) { stroke: var(--cp-muted) !important; }
 [data-cp-part="queued"] > div:last-child > :is(:disabled, [aria-disabled="true"]) { opacity: 0.45 !important; }
 [data-cp-part="queued"] > div:last-child > :is(:disabled, [aria-disabled="true"]):hover { background-color: transparent !important; }
+/* Paseo 0.19 rows (li): the body holds an optional "Sent by" line, the preview (two lines in Paseo, one here) and attachment or provider
+   switch lines; the actions end with Cancel, so send-now is the second to last. */
+li[data-cp-part="queued"] { padding-top: 6px !important; padding-bottom: 6px !important; }
+li[data-cp-part="queued"] > div:first-child { white-space: normal; gap: 2px !important; }
+li[data-cp-part="queued"] > div:first-child > [dir] { display: block !important; -webkit-line-clamp: unset !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 13px !important; color: var(--cp-fg) !important; }
+li[data-cp-part="queued"] > div:first-child > div [dir] { font-size: 11px !important; color: var(--cp-muted) !important; }
+li[data-cp-part="queued"] > div:last-child > :last-child :is(svg, svg *) { stroke: var(--cp-muted) !important; }
+li[data-cp-part="queued"] > div:last-child > :nth-last-child(2) :is(svg, svg *) { stroke: var(--cp-accent) !important; }
 
 /* Popovers that open with no motion (pickers, the context card, the outline preview) rise in; Paseo's menus already animate. */
 @keyframes cp-pop { from { opacity: 0; transform: translateY(2px) scale(0.99); } to { opacity: 1; transform: none; } }
