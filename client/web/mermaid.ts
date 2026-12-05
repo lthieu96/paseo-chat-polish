@@ -243,8 +243,11 @@ export function themeMermaid(enabled: () => boolean, pele?: PeleDiagrams) {
   const inherited = proto.setAttribute;
   // Paseo's own document for each frame now showing Pele, to switch back to.
   const mermaidDocs = new WeakMap<object, string>();
+  // Frames whose document went through the swap below.
+  const hooked = new WeakSet<object>();
   proto.setAttribute = function (this: object, name: string, value: string) {
     if (name.toLowerCase() === "srcdoc" && typeof value === "string") {
+      hooked.add(this);
       if (value.includes("__PASEO_MERMAID_RUNTIME_RECEIVE__")) paseoMermaidDoc = value;
       if (usePele() && value.includes("__PASEO_MERMAID_RUNTIME_RECEIVE__")) {
         mermaidDocs.set(this, value);
@@ -279,7 +282,13 @@ export function themeMermaid(enabled: () => boolean, pele?: PeleDiagrams) {
       // The colors may have changed while this frame was still loading.
       refresh(source);
     } else if (d.type === "bridgeReady") {
-      if (reloading.delete(source)) (source as Frame).postMessage(requests.get(source), "*");
+      if (reloading.delete(source)) {
+        // Paseo may have moved on while the frame reloaded (its request then went nowhere): replay what it waits for now.
+        const frame = Array.from(document.querySelectorAll(MERMAID_FRAME)).find((f) => frameWindow(f) === source);
+        const now = frame && paseoRequest(frame);
+        if (now) requests.set(source, now);
+        (source as Frame).postMessage(requests.get(source), "*");
+      }
       // Paseo's full screen viewer starts a model of its own, which won't draw a redrawn diagram either.
       else if (fullscreenSource !== undefined && Array.from(document.querySelectorAll('[data-testid="mermaid-fullscreen-viewport"] iframe')).some((f) => frameWindow(f) === source)) {
         void claim(source as Frame, fullscreenSource, [1]);
@@ -291,9 +300,14 @@ export function themeMermaid(enabled: () => boolean, pele?: PeleDiagrams) {
   const refresh = (only?: object) => {
     for (const frame of Array.from(document.querySelectorAll(MERMAID_FRAME))) {
       const win = (frame as unknown as { contentWindow: object | null }).contentWindow;
-      if (!win || (only && win !== only) || !requests.has(win)) continue;
       const srcdoc = frame.getAttribute("srcdoc");
-      if (!srcdoc) continue;
+      if (!win || (only && win !== only) || !srcdoc) continue;
+      if (!requests.has(win)) {
+        // Paseo's mermaid in a frame that loaded before this was listening (the chat was open as the app started).
+        const request = !hooked.has(frame) && srcdoc.includes("__PASEO_MERMAID_RUNTIME_RECEIVE__") ? paseoRequest(frame) : undefined;
+        if (!request) continue;
+        requests.set(win, request);
+      }
       const isPele = srcdoc === PELE_DOC;
       if (isPele && usePele()) {
         // Pele's colors are CSS variables, so its frames take new ones without reloading.
@@ -349,6 +363,26 @@ export function themeMermaid(enabled: () => boolean, pele?: PeleDiagrams) {
     rethemeMermaid = undefined;
     claimDiagram = undefined;
   };
+}
+
+/**
+ * The render request for a diagram frame, rebuilt from the state of Paseo's mermaid host (its props drop the request once
+ * drawn); none for a source Paseo rejected, which it never asks a frame to draw.
+ * shortcut: reads React internals (fiber hooks); if Paseo's model changes shape, frames that drew before the plugin
+ * loaded keep Paseo's look until they remount.
+ */
+type Hook = { memoizedState?: { revision?: unknown; source?: unknown; colorScheme?: unknown; status?: unknown } | null; next?: Hook | null };
+type Fiber = { memoizedState?: Hook | null; return?: Fiber | null };
+export function paseoRequest(frame: object) {
+  const key = Object.keys(frame).find((k) => k.startsWith("__reactFiber$"));
+  // The host sits a few levels above its frame (9 in 0.19).
+  for (let fiber: Fiber | null | undefined = key ? (frame as Record<string, Fiber>)[key] : undefined, i = 0; fiber && i < 16; fiber = fiber.return, i++) {
+    for (let hook = fiber.memoizedState; hook && typeof hook === "object" && "next" in hook; hook = hook.next) {
+      const s = hook.memoizedState;
+      if (typeof s?.revision !== "number" || typeof s.source !== "string" || (s.colorScheme !== "dark" && s.colorScheme !== "light")) continue;
+      return s.status === "rejected" ? undefined : { type: "render", revision: s.revision, source: s.source, colorScheme: s.colorScheme, interactive: false };
+    }
+  }
 }
 
 /** Diagrams in the app theme's colors from now on; those on screen redraw when the colors change. */

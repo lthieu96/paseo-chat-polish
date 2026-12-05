@@ -66,7 +66,14 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           const restyle = web.restyleNative(() => true); const clamp = web.clampUserMessages(() => true);
           window.__r = (id) => (id === 4021 ? { AttachmentLightbox: function Lightbox() {} } : {});
           checks.paseoLightboxFromBundle = (await web.loadPaseoLightbox())?.name === 'Lightbox';
-          checks.mermaidDocFromBundle = (await web.loadMermaidDoc()) === new TextDecoder().decode(Uint8Array.from(atob("${Buffer.from(mermaidDoc).toString("base64")}"), (ch) => ch.charCodeAt(0)));
+          // A diagram frame's fiber chain up to Paseo's mermaid host, whose render model is its second hook.
+          const fiber = (model, parent) => ({ memoizedState: model && { memoizedState: false, next: { memoizedState: model, next: null } }, return: parent });
+          const frameOf = (model) => ({ ['__reactFiber$t']: fiber(null, fiber(null, fiber(model, null))) });
+          const model = { revision: 3, source: 'flowchart LR\\n  A --> B\\n', colorScheme: 'dark', status: 'rendered' };
+          const mermaid = load('web/mermaid');
+          checks.paseoRequestFromHost = JSON.stringify(mermaid.paseoRequest(frameOf(model))) === JSON.stringify({ type: 'render', revision: 3, source: model.source, colorScheme: 'dark', interactive: false })
+            && mermaid.paseoRequest(frameOf({ ...model, status: 'rejected' })) === undefined && mermaid.paseoRequest({}) === undefined;
+          checks.mermaidDocFromBundle =(await web.loadMermaidDoc()) === new TextDecoder().decode(Uint8Array.from(atob("${Buffer.from(mermaidDoc).toString("base64")}"), (ch) => ch.charCodeAt(0)));
           await wait(); checks.observerSettles = !capped;
           // Paseo 0.14 wraps a prompt's rows and text in a message preview that clamps long prompts itself.
           const shapes = document.createElement('section');
@@ -357,7 +364,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 45);
+    assert.equal(Object.keys(report.checks).length, 46);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });
