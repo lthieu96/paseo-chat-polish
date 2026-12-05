@@ -477,6 +477,13 @@ function ToolDetail({ data, theme }: { data: NonNullable<ToolData["detail"]>; th
           <Scroll nowrap={!wrap}>
             <View style={{ paddingVertical: 6, flexGrow: 1 }}>
               {data.lines.map((l, i) => {
+                if (l.gap) {
+                  return (
+                    <View key={i} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 12, paddingVertical: 2 }}>
+                      <Text {...PMONO} style={[s.code, { color: c.foregroundMuted, opacity: 0.55 }]}>{l.text}</Text>
+                    </View>
+                  );
+                }
                 const color = l.sign === "+" ? c.statusSuccess : l.sign === "-" ? c.statusDanger : undefined;
                 return (
                   <View key={i} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 12, paddingVertical: 1, backgroundColor: color ? alpha(color, 0.12) : undefined }}>
