@@ -17,7 +17,7 @@ const listItem = z.object({ icon: z.string().optional(), text: z.string(), tone:
 
 const detail = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("output"), command: z.string().optional(), cwd: z.string().optional(), text: z.string() }),
-  z.object({ kind: z.literal("diff"), lines: z.array(z.object({ text: z.string(), sign: z.enum([" ", "+", "-"]), n: z.number().optional() })) }),
+  z.object({ kind: z.literal("diff"), lines: z.array(z.object({ text: z.string(), sign: z.enum([" ", "+", "-"]), n: z.number().optional(), gap: z.boolean().optional() })) }),
   z.object({ kind: z.literal("list"), items: z.array(listItem) }),
   z.object({ kind: z.literal("text"), text: z.string() }),
   /** Words written to be read (another agent's reply): paragraphs, not output. */
@@ -184,7 +184,7 @@ function describe(d: ToolCallDetail, name: string, running: boolean, lang: Langu
         verb: tense(lang, running, "tool.editing", "tool.edited"),
         target: shortPath(d.filePath),
         mono: true,
-        meta: lines.length ? `+${add} −${del}` : undefined,
+        meta: add || del ? `+${add} −${del}` : undefined,
         detail: lines.length ? { kind: "diff", lines: lines.slice(0, MAX_LINES) } : undefined,
       };
     }
