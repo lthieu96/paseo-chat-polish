@@ -50,7 +50,7 @@ export function ThemePage({ theme, layout }: Pick<PluginScreenProps, "theme" | "
     return () => setLetterSpacing(currentPrefs().uiTracking, currentPrefs().codeTracking);
   }, [typo.uiTracking, typo.codeTracking]);
   // Kept in the plugin's prefs, which apply at once; Paseo's settings (fonts and sizes) reload the app, so they go last.
-  const saveTracking = () => (trackingDirty ? savePrefs({ ...currentPrefs(), uiTracking: typo.uiTracking, codeTracking: typo.codeTracking }) : Promise.resolve());
+  const saveTracking = () => (trackingDirty ? savePrefs({ ...currentPrefs(), uiTracking: typo.uiTracking, codeTracking: typo.codeTracking }) : Promise.resolve(true));
   const dirty = themeDirty || typoDirty;
   const active = appId === "plugin";
   const paseo = PASEO_THEMES.find((t) => t.id === view);
@@ -63,7 +63,7 @@ export function ThemePage({ theme, layout }: Pick<PluginScreenProps, "theme" | "
       if (!(await settings.save(draft, settings.revision))) return;
       registerTheme(draft);
     }
-    await saveTracking();
+    if (!(await saveTracking())) return;
     const typoPatch = fontsDirty ? fonts : {};
     if (useAsAppTheme) setAppTheme(THEME_CATALOG_ID, typoPatch);
     else if (fontsDirty) updateAppSettings(typoPatch);

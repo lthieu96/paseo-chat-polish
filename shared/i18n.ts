@@ -496,6 +496,7 @@ const en = {
   // Web surfaces the plugin draws into Paseo's DOM
   "web.copy": "Copy",
   "web.copied": "Copied",
+  "web.copyFailed": "Copy failed. Try again.",
   "web.text": "Text",
   "web.markdown": "Markdown",
   "web.quote": "Quote",
@@ -569,6 +570,7 @@ const en = {
   "command.prefix": "Chat Polish: {action}",
   "toast.noTurn": "There's no turn to copy yet.",
   "toast.copiedTurn": "Copied the last turn as Markdown",
+  "toast.prefsSaveFailed": "Couldn't save Chat Polish settings",
   "toast.copyTurnFailed": "Couldn't copy the last turn.",
 
   // Daemon-side wording
@@ -1043,6 +1045,7 @@ const zh: Partial<Record<MessageKey, Message>> = {
 
   "web.copy": "复制",
   "web.copied": "已复制",
+  "web.copyFailed": "复制失败，请重试。",
   "web.text": "纯文本",
   "web.markdown": "Markdown",
   "web.quote": "引用",
@@ -1112,6 +1115,7 @@ const zh: Partial<Record<MessageKey, Message>> = {
   "command.prefix": "Chat Polish：{action}",
   "toast.noTurn": "还没有可复制的回合。",
   "toast.copiedTurn": "已复制最后一轮为 Markdown",
+  "toast.prefsSaveFailed": "无法保存 Chat Polish 设置",
   "toast.copyTurnFailed": "无法复制最后一轮。",
 
   "server.noResult": "paseo 没有返回结果",

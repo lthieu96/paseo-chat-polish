@@ -614,9 +614,10 @@ function duration(ms: number) {
 /** A run of thoughts and tool calls folded into one row (design: Merged steps · A), its steps read from the timelines client/steps.ts follows. */
 export function StepsItem(props: PluginTimelineItemProps<z.output<typeof stepsSchema>>) {
   const { head } = props.item.data;
-  const subscribe = useCallback((listener: () => void) => subscribeRun(head, listener), [head]);
-  useSyncExternalStore(subscribe, () => runVersion(head));
-  const { steps, ms, open: tail } = runOf(head);
+  // A step key can be in two followed agents' timelines; the row reads its own agent's run.
+  const subscribe = useCallback((listener: () => void) => subscribeRun(head, listener, props.agentId), [head, props.agentId]);
+  useSyncExternalStore(subscribe, () => runVersion(head, props.agentId));
+  const { steps, ms, open: tail } = runOf(head, props.agentId);
   const working = useAgent(props.agentId, (a) => a.status === "running") ?? false;
   useEffect(() => noteShownAgent(props.agentId), [props.agentId]);
   return <MergedSteps {...props} steps={steps} ms={ms} growing={!!tail && working} />;
@@ -650,13 +651,13 @@ export function MergedSteps(
     ) : null;
   // The step in progress, or between steps of a run the agent is still adding to, the one just done (not the summary, which would flash).
   const live = steps.findLast((s) => s.phase === "streaming" || (s.item.type === "tool_call" && s.item.status === "running")) ?? (growing ? steps.at(-1) : undefined);
-  const change = live?.item.type === "todo" ? changesOfTodo(stepKey(live.item)!).at(-1) : undefined;
+  const change = live?.item.type === "todo" ? changesOfTodo(stepKey(live.item)!, props.agentId).at(-1) : undefined;
   const words = change && changeWords(change, t);
   const now: Pick<ToolData, "verb" | "target" | "mono" | "shell"> | undefined =
     live?.item.type === "tool_call" ? toolData(live.item, lang) : words ? { verb: words[0], target: words[1], mono: false } : undefined;
   const fresh = live && (live.item.type !== "todo" || now)
     ? { verb: now?.verb ?? (live.phase === "streaming" ? t("chat.thinking") : t("chat.thought")), target: now?.target, mono: now?.mono, shell: now?.shell }
-    : { verb: stepSummary(steps.map((s) => s.item), undefined, lang) };
+    : { verb: stepSummary(steps.map((s) => s.item), (step) => changesOfTodo(stepKey(step)!, props.agentId), lang) };
   const holdLabel = !!live && !(live.item.type === "tool_call" && (live.item.status === "failed" || live.item.status === "canceled"));
   const label = useSteady(fresh, `${fresh.verb}\n${fresh.target ?? ""}`, 700, holdLabel);
   if (steps.length < 2) return steps[0] ? step(steps[0], false) : null;
@@ -795,7 +796,7 @@ const changeWords = (c: TaskChange, t: Translator): [string, string | undefined]
 
 /** A todo update inside a merged run: one row per change ("Completed Inspect its source"); open, a row shows the list at that point. */
 function TodoSteps(props: PluginTimelineItemProps<unknown> & { step: Extract<AgentTimelineItem, { type: "todo" }> }) {
-  const changes = changesOfTodo(stepKey(props.step)!);
+  const changes = changesOfTodo(stepKey(props.step)!, props.agentId);
   return <>{changes.map((change, i) => <TaskChangeRow key={i} {...props} change={change} />)}</>;
 }
 

@@ -7,7 +7,7 @@ import { themeSchema } from "../../shared/theme";
 import { prefsSettings, type Prefs } from "../../shared/timeline";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { currentPrefs, setPrefs, usePrefs } from "../prefs";
+import { currentPrefs, savePrefs, setPrefs, usePrefs, usePrefsSaveState } from "../prefs";
 import { useCurrentTheme } from "../theme-registry";
 import { useStyles } from "../views";
 import { Button, Columns, TopBar } from "./controls";
@@ -24,7 +24,7 @@ const PAGE_SUBTITLES: Record<Exclude<Page, "theme">, MessageKey> = {
 };
 
 /** Timeline prefs save as you pick; open chats pick them up for new rows. */
-export function PrefsPage({ theme, layout, page, settings, change }: Pick<PluginScreenProps, "theme" | "layout"> & { page: Exclude<Page, "theme">; settings: ReturnType<typeof usePrefsSettings>["settings"]; change(p: Prefs): void }) {
+export function PrefsPage({ theme, layout, page, change }: Pick<PluginScreenProps, "theme" | "layout"> & { page: Exclude<Page, "theme">; change(p: Prefs): void }) {
   const prefs = usePrefs();
   const draft = useCurrentTheme() ?? themeSchema.parse({});
   const defaults = prefsSettings.schema.parse({});
@@ -32,8 +32,9 @@ export function PrefsPage({ theme, layout, page, settings, change }: Pick<Plugin
   const c = theme.colors;
   const s = useStyles(theme);
   const t = useT();
-  const failed = !!settings.saveError;
-  const status = failed ? t("prefs.status.failed", { error: String(settings.saveError) }) : settings.saving ? t("prefs.status.saving") : t("prefs.status.saved");
+  const { saving, error } = usePrefsSaveState();
+  const failed = error !== undefined;
+  const status = error !== undefined ? t("prefs.status.failed", { error }) : saving ? t("prefs.status.saving") : t("prefs.status.saved");
   const PagePreview = page === "rich" ? RichPreview : page === "html" ? HtmlPreview : Preview;
   const current = PAGES.find((p) => p.id === page)!;
   return (
@@ -57,7 +58,7 @@ export function PrefsPage({ theme, layout, page, settings, change }: Pick<Plugin
   );
 }
 
-/** One settings instance for every prefs control in the dashboard, so saves never race on a stale revision. */
+/** Loads the stored prefs for the dashboard; its edits save like Command Center's, so every save carries only what it changed. */
 export function usePrefsSettings() {
   const settings = useSettings(prefsSettings);
   const saved = settings.status === "ready" ? settings.values : undefined;
@@ -66,9 +67,6 @@ export function usePrefsSettings() {
     // Each change fans out to every restyle listener, so an unchanged load is skipped.
     if (saved && JSON.stringify(saved) !== JSON.stringify(currentPrefs())) setPrefs(saved);
   }, [saved]);
-  const change = (next: Prefs) => {
-    setPrefs(next);
-    if (settings.status === "ready") void settings.save(next, settings.revision);
-  };
-  return { settings, change };
+  const change = (next: Prefs) => void savePrefs(next);
+  return { change };
 }

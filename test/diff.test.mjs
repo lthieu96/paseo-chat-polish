@@ -192,6 +192,18 @@ test("diffLines: unifiedDiff handles git headers, multiple hunks, SQL comment de
   ]);
 });
 
+test("diffLines: Codex patches with unnumbered hunk headers keep their rows, without line numbers", () => {
+  // The shape Paseo's applyPatchToUnifiedDiff makes from a two-file Codex apply_patch.
+  const unifiedDiff = [
+    "diff --git a/src/a.ts b/src/a.ts", "--- a/src/a.ts", "+++ b/src/a.ts", "@@ function foo", " const a = 1;", "-const b = 2;", "+const b = 3;",
+    "", "diff --git a/src/b.ts b/src/b.ts", "--- /dev/null", "+++ b/src/b.ts", "@@", "+export {};",
+  ].join("\n");
+  assert.deepEqual(
+    diffLines(edit({ unifiedDiff })).map((l) => [l.gap ? "gap" : l.sign, l.text, l.n]),
+    [[" ", "const a = 1;", undefined], ["-", "const b = 2;", undefined], ["+", "const b = 3;", undefined], ["gap", "…", undefined], ["+", "export {};", undefined]],
+  );
+});
+
 test("diffLines: bounds worst-case edit distance cleanly on complete rewrites", () => {
   const a = Array.from({ length: 1200 }, (_, i) => `old_${i}`);
   const b = Array.from({ length: 1200 }, (_, i) => `new_${i}`);

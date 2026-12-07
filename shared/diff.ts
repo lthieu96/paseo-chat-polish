@@ -31,7 +31,8 @@ function normalizeLines(raw: string | undefined): NormalizedText {
 /** True when `raw` looks like a real unified diff rather than plain error/status prose (e.g. failed ACP edits). */
 function isUnifiedDiff(raw: string, hasOldOrNew: boolean): boolean {
   const normalized = raw.replace(/\r\n?/g, "\n");
-  if (/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)?(?:\s|@@|$)/m.test(normalized)) return true;
+  // Paseo turns Codex `apply_patch` into a diff whose hunk headers carry no line numbers (`@@` or `@@ fn foo`).
+  if (/^@@(?:\s|$)/m.test(normalized)) return true;
   // When oldString/newString are available, prefer computing a real line diff over a hunkless text block.
   if (hasOldOrNew) return false;
   const lines = (normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized).split("\n");
@@ -78,6 +79,14 @@ function parseUnifiedDiff(raw: string): DiffLine[] {
       hasLineNumbers = true;
       continue;
     }
+    if (/^@@(?:\s|$)/.test(l)) {
+      if (out.length > 0) out.push(GAP);
+      inHunk = true;
+      hasLineNumbers = false;
+      continue;
+    }
+    // Paseo separates files of a Codex patch with a blank line.
+    if (!l && rawLines[i + 1]?.startsWith("diff --git ")) continue;
     if (l.startsWith("diff --git ")) {
       inHunk = false;
       hasLineNumbers = false;

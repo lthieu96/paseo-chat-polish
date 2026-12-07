@@ -11,7 +11,7 @@ import { canSetAppTheme } from "./web";
 export function Dashboard({ theme, layout, host }: PluginScreenProps) {
   const [page, setPage] = useState<Page>("theme");
   const prefs = usePrefs();
-  const { settings, change } = usePrefsSettings();
+  const { change } = usePrefsSettings();
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: theme.colors.surface0 }}>
       {layout.compact ? null : <InnerNav theme={theme} host={host.label} page={page} prefs={prefs} onSelect={setPage} onPrefs={change} />}
@@ -26,7 +26,7 @@ export function Dashboard({ theme, layout, host }: PluginScreenProps) {
             ) : null}
           </View>
         ) : null}
-        {page === "theme" ? <ThemePage theme={theme} layout={layout} /> : <PrefsPage key={page} theme={theme} layout={layout} page={page} settings={settings} change={change} />}
+        {page === "theme" ? <ThemePage theme={theme} layout={layout} /> : <PrefsPage key={page} theme={theme} layout={layout} page={page} change={change} />}
       </View>
     </View>
   );
