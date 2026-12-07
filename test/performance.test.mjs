@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { followAgent, onStaleSteps, placeStep, runOf, stepKey, subscribeRun } from "../client/steps.ts";
+import { changesOfTodo, followAgent, onStaleSteps, placeStep, runOf, stepKey, subscribeRun } from "../client/steps.ts";
 
 const tool = (id, output = "ok") => ({ type: "tool_call", callId: id, name: "Bash", status: "completed", error: null, detail: { type: "shell", command: "echo ok", output } });
 const tick = () => new Promise(setImmediate);
@@ -107,4 +107,59 @@ test("history excludes import timestamps beyond the next prompt or the idle agen
   const reply = (text, messageId) => ({ type: "assistant_message", text, ...(messageId ? { messageId } : {}) });
   const shots = historyEntries([[tool("a"), "x"], [reply("![a](a.png)"), "x"], [reply("![b](b.png)"), "x"], [reply("Done.", "m1"), "x"], [reply(" More.", "m1"), "x"]].map(([item, timestamp]) => ({ item, timestamp })));
   assert.deepEqual(shots.map((e) => e.item.type === "assistant_message" ? e.item.text : e.item.type), ["tool_call", "![a](a.png)![b](b.png)", "Done. More."]);
+});
+
+test("two agents with the same step key keep their own runs; only identical copies stay on their own rows (#83)", async (t) => {
+  const bash = (id, command) => ({ type: "tool_call", callId: id, name: "Bash", status: "completed", error: null, detail: { type: "shell", command, output: "ok" } });
+  const turn = (...steps) => [{ type: "user_message", text: "go" }, ...steps, { type: "assistant_message", text: "done" }];
+  const a = bash("same", "echo AGENT_A");
+  const b = bash("same", "echo AGENT_B");
+  const agentA = await follow(turn(a, bash("a-2", "ls")), "owner-a");
+  assert.equal(placeStep(a, "complete").as, "head");
+  const agentB = await follow(turn(bash("b-1", "pwd"), b), "owner-b");
+  t.after(agentB.stop);
+  // Each agent's copy is told apart by its content: A's leads A's run, B's is folded into B's.
+  assert.equal(placeStep(a, "complete").as, "head");
+  assert.equal(placeStep(b, "complete").as, "none");
+  const commands = (head, agent) => runOf(head, agent).steps.map((s) => s.item.detail.command);
+  assert.deepEqual(commands("t:same", "owner-a"), ["echo AGENT_A", "ls"]);
+  assert.deepEqual(commands("t:b-1", "owner-b"), ["pwd", "echo AGENT_B"]);
+  // Closing A leaves B's run alone.
+  agentA.stop();
+  assert.deepEqual(commands("t:b-1", "owner-b"), ["pwd", "echo AGENT_B"]);
+  assert.equal(placeStep(b, "complete").as, "none");
+
+  // A third agent with a copy identical to B's: neither can be attributed, so both stay on their own rows and the runs end there.
+  const agentC = await follow(turn(bash("c-1", "whoami"), bash("same", "echo AGENT_B")), "owner-c");
+  t.after(agentC.stop);
+  assert.equal(placeStep(b, "complete"), undefined);
+  assert.deepEqual(commands("t:b-1", "owner-b"), ["pwd"]);
+  assert.deepEqual(commands("t:c-1", "owner-c"), ["whoami"]);
+  agentC.stop();
+  assert.deepEqual(commands("t:b-1", "owner-b"), ["pwd", "echo AGENT_B"]);
+});
+
+test("thoughts with the same opening words in two agents are told apart by the rest of their text", async (t) => {
+  const opening = "Let me look at the failing test and figure out what the assertion expects before changing anything here";
+  const thought = (rest) => ({ type: "reasoning", text: `${opening} ${rest}` });
+  const turn = (...steps) => [{ type: "user_message", text: "go" }, ...steps, { type: "assistant_message", text: "done" }];
+  const agentA = await follow(turn(tool("ta-1"), thought("in agent A.")), "thinker-a");
+  const agentB = await follow(turn(tool("tb-1"), thought("in agent B.")), "thinker-b");
+  t.after(() => (agentA.stop(), agentB.stop()));
+  assert.equal(placeStep(thought("in agent A."), "complete").as, "none");
+  assert.equal(placeStep(thought("in agent B."), "complete").as, "none");
+  assert.equal(runOf("t:ta-1", "thinker-a").steps.at(-1).item.text.endsWith("agent A."), true);
+  assert.equal(runOf("t:tb-1", "thinker-b").steps.at(-1).item.text.endsWith("agent B."), true);
+});
+
+test("the same todo list in two agents keeps what it changed in each", async (t) => {
+  const todo = (status) => ({ type: "todo", items: [{ text: "Fix the bug", status }] });
+  const agentX = await follow([{ type: "user_message", text: "go" }, todo("pending"), tool("x-1"), todo("completed")], "todo-x");
+  const agentY = await follow([{ type: "user_message", text: "go" }, tool("y-1"), todo("completed")], "todo-y");
+  t.after(() => (agentX.stop(), agentY.stop()));
+  const key = stepKey(todo("completed"));
+  assert.deepEqual(changesOfTodo(key, "todo-x"), [{ type: "completed", text: "Fix the bug" }]);
+  assert.deepEqual(changesOfTodo(key, "todo-y"), [{ type: "created", count: 1 }]);
+  // Identical lists can't be told apart in the transformer: each shows on its own row.
+  assert.equal(placeStep(todo("completed"), "complete"), undefined);
 });

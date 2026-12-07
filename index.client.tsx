@@ -422,7 +422,7 @@ export default function contribute(client: PluginClientContext) {
   const addToggles = () => {
     removeToggles.forEach((r) => void r());
     removeToggles = toggles(currentPrefs()).map(([id, title, icon, change]) =>
-      client.addCommandCenterItem({ id: `toggle-${id}`, title: t("command.prefix", { action: title }), icon, keywords: ["chat polish", "toggle"], context: "global", onSelect: () => savePrefs({ ...currentPrefs(), ...change }) }),
+      client.addCommandCenterItem({ id: `toggle-${id}`, title: t("command.prefix", { action: title }), icon, keywords: ["chat polish", "toggle"], context: "global", onSelect: () => void savePrefs({ ...currentPrefs(), ...change }).then((ok) => ok || toast()?.error(t("toast.prefsSaveFailed"))) }),
     );
   };
   addToggles();

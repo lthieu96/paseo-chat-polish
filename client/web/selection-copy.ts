@@ -1,3 +1,4 @@
+import { copyText } from "@getpaseo/plugin/client/ui";
 import { Platform } from "react-native";
 import { t } from "../i18n";
 import type { ComputedStyle, DomElement, WebDocument } from "./dom";
@@ -21,7 +22,7 @@ const SELECT_CSS = `
 const REPLY = '[data-testid="assistant-message"]';
 type SelNode = { nodeType: number; parentElement: DomElement | null };
 type Selected = { isCollapsed: boolean; rangeCount: number; toString(): string; getRangeAt(i: 0): { startContainer: SelNode; endContainer: SelNode; getBoundingClientRect(): ReturnType<DomElement["getBoundingClientRect"]> } };
-type CopyEvent = { target: unknown; key?: string; shiftKey?: boolean; clipboardData?: { setData(type: string, data: string): void }; preventDefault(): void; stopImmediatePropagation(): void };
+type CopyEvent = { target: unknown; key?: string; shiftKey?: boolean; preventDefault(): void; stopImmediatePropagation(): void };
 type SelDoc = {
   getSelection(): Selected | null;
   execCommand(command: "copy"): boolean;
@@ -33,7 +34,7 @@ type SelDoc = {
 /**
  * Selecting text in a reply shows "Copy  Text  Markdown" above it. Markdown is what ⌘C already copies (Paseo's
  * copy handler on replies turns the selection into markdown), so that button just runs a copy; plain text
- * swaps in the selection's rendered text. "Quote" hands the selection to `quote`, which adds it to that pane's composer. Returns cleanup.
+ * writes the selection's rendered text through the SDK's copyText. "Quote" hands the selection to `quote`, which adds it to that pane's composer. Returns cleanup.
  */
 export function selectionCopyMenu(enabled: () => boolean, quote?: (text: string, reply: DomElement) => void) {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
@@ -44,16 +45,6 @@ export function selectionCopyMenu(enabled: () => boolean, quote?: (text: string,
   let menu: DomElement | undefined;
   const hide = () => (menu?.remove(), (menu = undefined));
   const inMenu = (target: unknown) => !!menu && !!(target as DomElement | null)?.closest?.("[data-cp-select]");
-  const copyPlain = (text: string) => {
-    const swap = (event: CopyEvent) => {
-      event.clipboardData?.setData("text/plain", text);
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    selDoc.addEventListener("copy", swap, true);
-    selDoc.execCommand("copy");
-    selDoc.removeEventListener("copy", swap, true);
-  };
   const el = (n: SelNode) => (n.nodeType === 1 ? (n as unknown as DomElement) : n.parentElement);
   // Above the selection, or below it near the top; hidden once the selection scrolls out of view.
   const place = () => {
@@ -85,13 +76,19 @@ export function selectionCopyMenu(enabled: () => boolean, quote?: (text: string,
     lead.textContent = t("web.copy");
     m.appendChild(lead);
     for (const [label, copy] of [
-      [t("web.text"), () => copyPlain(sel.toString())],
-      [t("web.markdown"), () => selDoc.execCommand("copy")],
+      [t("web.text"), () => copyText(sel.toString())],
+      // Paseo's copy handler on replies writes the markdown, so this one has to be a real copy event.
+      [t("web.markdown"), async () => { if (!selDoc.execCommand("copy")) throw new Error("Copy refused"); }],
     ] as const) {
       const button = document.createElement("button");
       button.textContent = label;
-      button.addEventListener("click", () => {
-        copy();
+      button.addEventListener("click", async () => {
+        try {
+          await copy();
+        } catch {
+          // The browser can refuse the copy: say so and keep the menu up for another try.
+          return void (lead.textContent = t("web.copyFailed"));
+        }
         lead.textContent = t("web.copied");
         setTimeout(() => {
           if (menu !== m) return;

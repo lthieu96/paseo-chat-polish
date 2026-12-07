@@ -138,7 +138,7 @@ const continuesTurn = (prev: Entry, next: Entry) =>
 /** Runs of consecutive steps; anything else ends a run, and items `skip` names (hidden by prefs) are passed over. Todo updates join a run but
  * never make one: a run of only todo updates isn't a run, so those stand on their own. With `replies` (Paseo's Collapse turns) a reply the
  * agent wrote another after, in the same turn, is a step too, so a turn folds into one row before its last reply, like Paseo's summary. */
-export function stepRuns(list: readonly Entry[], skip: (item: Item) => boolean, replies = foldReplies): Run[] {
+export function stepRuns(list: readonly Entry[], skip: (item: Item) => boolean, replies = foldReplies, apart: (item: Item) => boolean = () => false): Run[] {
   const folded = new Set<number>();
   let later = false;
   for (let i = list.length - 1; replies && i >= 0; i--) {
@@ -177,7 +177,8 @@ export function stepRuns(list: readonly Entry[], skip: (item: Item) => boolean, 
       if (key === lastTodo) continue;
       lastTodo = key;
     }
-    if (!stepKey(item) || (item.type === "assistant_message" && !folded.has(i))) {
+    // A step on its own row (apart) ends the run like a reply, so the rows keep the timeline's order.
+    if (!stepKey(item) || apart(item) || (item.type === "assistant_message" && !folded.has(i))) {
       close();
       continue;
     }
@@ -196,7 +197,7 @@ export function stepRuns(list: readonly Entry[], skip: (item: Item) => boolean, 
 const PASEO_TOOL = /^(mcp__paseo(_[a-z0-9_]*)?__.|paseo(_[a-z0-9_]*)?\.|paseo_)/;
 
 /** "Thought 2 times, edited 1 file and ran 3 commands": what a run did, in the words and order of Paseo's own groups. */
-export function stepSummary(items: readonly Item[], changesOf: (item: Item) => readonly TaskChange[] = (item) => todoChanges.get(stepKey(item)!) ?? [], lang: Language = "en"): string {
+export function stepSummary(items: readonly Item[], changesOf: (item: Item) => readonly TaskChange[] = (item) => changesOfTodo(stepKey(item)!), lang: Language = "en"): string {
   const edited = new Set<string>();
   const read = new Set<string>();
   let thoughts = 0;
@@ -250,6 +251,36 @@ const seen = new Map<string, { item: Item; phase: Phase }>();
 const made = new Map<string, "head" | "none" | "native">();
 /** What each todo update changed, against the update before it in its agent's timeline. */
 const todoChanges = new Map<string, TaskChange[]>();
+/** Which followed agents' timelines hold each step key, and each agent's copy of its steps. Two timelines can share a key (a provider's
+ * call ids restart per session, thoughts and todo lists repeat), so placed state is kept per agent (idOf). Renderers know their agent;
+ * transformers don't, so they tell the agents apart by content (ownerOf). A shared key whose copies match can't be told apart: it is
+ * `ambiguous`, kept out of runs, and shows on its own row in both. */
+const owners = new Map<string, Set<string>>();
+const ownedBy = new Map<string, Map<string, Item>>();
+const ambiguous = new Set<string>();
+const idOf = (key: string, agentId: string | undefined) => (agentId === undefined ? key : `${key}\u0000${agentId}`);
+const rawKey = (id: string) => id.split("\u0000")[0]!;
+
+/** Whether two copies of a step (same key) could be the same step: thoughts and replies one the start of the other (a copy may be ahead
+ * while it streams), tool calls with the same name and details. shortcut: a tool call streaming in the app is newer than its followed
+ * copy, so with a shared call id it shows on its own row until they agree; compare only stable detail fields if that flickers. */
+function sameStep(a: Item | undefined, b: Item) {
+  if (!a || a.type !== b.type) return false;
+  if (a.type === "tool_call" && b.type === "tool_call") return a.name === b.name && JSON.stringify(a.detail) === JSON.stringify(b.detail);
+  if ((a.type === "reasoning" || a.type === "assistant_message") && (b.type === "reasoning" || b.type === "assistant_message")) return a.text.startsWith(b.text) || b.text.startsWith(a.text);
+  return true;
+}
+
+/** The followed agent a step belongs to: the only one holding its key, or the only one whose copy matches; null when it can't be told,
+ * undefined when no followed timeline has it (yet). */
+function ownerOf(key: string, item?: Item): string | null | undefined {
+  const set = owners.get(key);
+  if (!set) return undefined;
+  if (set.size === 1) return set.values().next().value;
+  if (!item) return null;
+  const matches = [...set].filter((a) => sameStep(ownedBy.get(a)?.get(key), item));
+  return matches.length === 1 ? matches[0] : null;
+}
 // ponytail: seen keeps the latest few thousand steps across agents; key it per agent if long sessions show stale rows.
 const SEEN_MAX = 4000;
 const HISTORY_MAX = 1000;
@@ -327,31 +358,74 @@ function trimHistory(list: Entry[]) {
  */
 export const runHead = (steps: readonly Item[]) => stepKey(steps.find((s) => s.type !== "todo" && s.type !== "assistant_message") ?? steps.find((s) => s.type !== "todo")!)!;
 
-/** Re-splits one agent's runs, notifying only changed runs and restoring rows that left the retained history. */
-function rebuild(agentId: string) {
+/** Records an agent's steps; returns the other agents with a key that just became, or stopped being, shared. */
+function own(agentId: string, keys: Map<string, Item>) {
+  const affected = new Set<string>();
+  const others = (key: string) => owners.get(key)?.forEach((a) => a !== agentId && affected.add(a));
+  const old = ownedBy.get(agentId) ?? new Map<string, Item>();
+  for (const key of old.keys()) {
+    if (keys.has(key)) continue;
+    const set = owners.get(key)!;
+    set.delete(agentId);
+    if (!set.size) owners.delete(key);
+    else if (set.size === 1) others(key);
+  }
+  for (const key of keys.keys()) {
+    if (old.has(key)) continue;
+    let set = owners.get(key);
+    if (!set) owners.set(key, (set = new Set()));
+    set.add(agentId);
+    if (set.size === 2) others(key);
+  }
+  if (keys.size) ownedBy.set(agentId, keys);
+  else ownedBy.delete(agentId);
+  return affected;
+}
+
+/** Re-splits one agent's runs, notifying only changed runs and restoring rows that left the retained history. Agents whose keys it
+ * starts or stops sharing are re-split too, once. */
+function rebuild(agentId: string, cascade = true) {
+  const list = lists.get(agentId) ?? [];
+  const items = new Map<string, Item>();
+  for (const { item } of list) {
+    const key = stepKey(item);
+    if (key) items.set(key, item);
+  }
+  const affected = own(agentId, items);
+  // A key another followed agent holds a matching copy of can't be attributed; the other agents re-split when that flips.
+  const apart = new Set<string>();
+  for (const [key, item] of items) {
+    const others = [...owners.get(key)!].filter((a) => a !== agentId);
+    const clash = others.some((a) => sameStep(ownedBy.get(a)!.get(key), item));
+    if (clash) apart.add(key);
+    if (clash === ambiguous.has(key)) continue;
+    if (clash) ambiguous.add(key);
+    else ambiguous.delete(key);
+    others.forEach((a) => affected.add(a));
+  }
   const oldKeys = keysByAgent.get(agentId) ?? [];
   const oldRuns = new Map(oldKeys.flatMap((key) => runs.has(key) ? [[key, runs.get(key)!] as const] : []));
   unplace(agentId);
   const keys: string[] = [];
-  const list = lists.get(agentId) ?? [];
   // Every todo update, placed or not, so one that leaves a run is made again on its own; the same list twice keeps its first changes.
   let before: readonly Task[] = [];
   for (const { item } of list) {
     if (item.type !== "todo") continue;
-    const key = stepKey(item)!;
-    if (!todoChanges.has(key)) todoChanges.set(key, taskChanges(before, item.items));
+    const id = idOf(stepKey(item)!, agentId);
+    if (!todoChanges.has(id)) todoChanges.set(id, taskChanges(before, item.items));
     before = item.items;
-    keys.push(key);
+    keys.push(id);
   }
-  for (const run of stepRuns(list, skip)) {
-    const head = runHead(run.steps);
+  for (const run of stepRuns(list, skip, foldReplies, (item) => apart.has(stepKey(item) ?? ""))) {
+    const headKey = runHead(run.steps);
+    const head = idOf(headKey, agentId);
     const before = oldRuns.get(head);
     runs.set(head, run);
     if (!before || before.ms !== run.ms || before.open !== run.open || before.steps.length !== run.steps.length || before.steps.some((x, i) => x !== run.steps[i])) touch(head);
     run.steps.forEach((item, index) => {
       const key = stepKey(item)!;
-      places.set(key, { head, index: key === head ? 0 : index + 1 });
-      keys.push(key);
+      places.set(idOf(key, agentId), { head, index: key === headKey ? 0 : index + 1 });
+      keys.push(idOf(key, agentId));
     });
   }
   keysByAgent.set(agentId, keys);
@@ -360,18 +434,20 @@ function rebuild(agentId: string) {
   for (const key of oldKeys) {
     if (retained.has(key)) continue;
     // A thought still under 80 characters gets a longer key with each chunk; Paseo transforms its grown copy anyway, so that isn't an evicted row.
-    evictedRows ||= made.has(key) && !(key.startsWith("r:") && keys.some((k) => k.startsWith(key)));
+    evictedRows ||= made.has(key) && !(key.startsWith("r:") && keys.some((k) => rawKey(k).startsWith(rawKey(key))));
     forget(key);
     if (oldRuns.has(key)) touch(key);
   }
-  if (evictedRows || keys.some(stale)) onStale();
+  if (cascade) for (const other of affected) rebuild(other, false);
+  if (evictedRows || affected.size || keys.some(stale)) onStale();
 }
 
 /** A step the transformer made differently than it would now. Only a step made before its run was known and that turned out not to
  * lead it: a step not placed yet is made a head of its own, which renders as itself and grows into the merged row in place. */
-function stale(key: string) {
-  const was = made.get(key);
-  return !!was && was !== expected(key);
+function stale(id: string) {
+  // Made before its agent's timeline had it, the step was made under its bare key.
+  const was = made.get(id) ?? made.get(rawKey(id));
+  return !!was && was !== expected(id);
 }
 
 function expected(key: string) {
@@ -402,19 +478,23 @@ export function placeStep(item: Item, phase: Phase): { key: string; as: "head" |
   // A live-UI reply is never a step: claiming it here would hide the widgets or show them as code.
   if (reply && hasUiFence(item.text, phase)) return undefined;
   if (!key || (reply && !foldReplies)) return undefined;
+  const owner = ownerOf(key, item);
+  // Two followed agents have this step and it can't be told whose: leave it on its own row.
+  if (owner === null) return undefined;
+  const id = idOf(key, owner);
   // A reply no run holds stays Paseo's; noted (once complete, its key final) so the re-transform folds it when a later reply arrives.
-  if (reply && !places.has(key)) return void (phase === "complete" && made.set(key, "native"));
-  const previous = seen.get(key);
-  seen.delete(key);
-  seen.set(key, { item, phase });
+  if (reply && !places.has(id)) return void (phase === "complete" && made.set(id, "native"));
+  const previous = seen.get(id);
+  seen.delete(id);
+  seen.set(id, { item, phase });
   if (seen.size > SEEN_MAX) for (const old of [...seen.keys()].slice(0, SEEN_MAX / 4)) forget(old);
-  const place = places.get(key);
+  const place = places.get(id);
   const waits = item.type === "tool_call" || (item.type === "reasoning" && phase === "streaming");
-  const as = !place && waits && runGrowing() ? "none" : expected(key);
-  const changed = previous?.item !== item || previous.phase !== phase || made.get(key) !== as;
-  made.set(key, as);
+  const as = !place && waits && runGrowing() ? "none" : expected(id);
+  const changed = previous?.item !== item || previous.phase !== phase || made.get(id) !== as;
+  made.set(id, as);
   if (!place) onUnplaced();
-  if (changed) touch(place?.head ?? key);
+  if (changed) touch(place?.head ?? id);
   return { key, as };
 }
 
@@ -470,6 +550,8 @@ export function followAgent(paseo: PluginClientContext["paseo"], agentId: string
     unplace(agentId);
     keysByAgent.delete(agentId);
     lists.delete(agentId);
+    // Keys only this agent shared go back to the other one's runs.
+    for (const other of own(agentId, new Map())) rebuild(other, false);
   };
   return stop;
 }
@@ -490,30 +572,42 @@ export const onUnplacedStep = (fn: () => void) => void (onUnplaced = fn);
 export const noteShownAgent = (agentId: string) => onShown(agentId);
 export const onShownAgent = (fn: (agentId: string) => void) => void (onShown = fn);
 
+// Renderers pass their agent; without one (tests, the dashboard preview) a step resolves to the only followed agent that has it.
+const agentOf = (key: string, agentId: string | undefined) => agentId ?? ownerOf(key) ?? undefined;
+/** The ids a renderer listens on: its agent's, and the bare key a step not followed yet was made under. */
+const idsOf = (head: string, agentId: string | undefined) => [...new Set([idOf(head, agentOf(head, agentId)), head])];
+
 /** A run's steps as the app last saw them and its duration; a single step when the head isn't known (yet). */
-export function runOf(head: string): { steps: Array<{ item: Item; phase: Phase }>; ms?: number; open?: boolean } {
-  const run = runs.get(head);
+export function runOf(head: string, agentId?: string): { steps: Array<{ item: Item; phase: Phase }>; ms?: number; open?: boolean } {
+  const agent = agentOf(head, agentId);
+  const run = runs.get(idOf(head, agent));
   if (!run) {
-    const own = seen.get(head);
+    const own = seen.get(idOf(head, agent)) ?? seen.get(head);
     return { steps: own ? [own] : [] };
   }
-  return { steps: run.steps.map((item) => seen.get(stepKey(item)!) ?? { item, phase: "complete" as const }), ms: run.ms, open: run.open };
+  return { steps: run.steps.map((item) => seen.get(idOf(stepKey(item)!, agent)) ?? { item, phase: "complete" as const }), ms: run.ms, open: run.open };
 }
 
-export function subscribeRun(head: string, listener: () => void) {
-  let set = headListeners.get(head);
-  if (!set) headListeners.set(head, (set = new Set()));
-  set.add(listener);
+export function subscribeRun(head: string, listener: () => void, agentId?: string) {
+  const ids = idsOf(head, agentId);
+  for (const id of ids) {
+    let set = headListeners.get(id);
+    if (!set) headListeners.set(id, (set = new Set()));
+    set.add(listener);
+  }
   return () => {
-    set.delete(listener);
-    if (!set.size) {
-      headListeners.delete(head);
-      versions.delete(head);
+    for (const id of ids) {
+      const set = headListeners.get(id);
+      set?.delete(listener);
+      if (set && !set.size) {
+        headListeners.delete(id);
+        versions.delete(id);
+      }
     }
   };
 }
 
-export const runVersion = (head: string) => versions.get(head) ?? 0;
-export const changesOfTodo = (key: string): readonly TaskChange[] => todoChanges.get(key) ?? [];
+export const runVersion = (head: string, agentId?: string) => idsOf(head, agentId).reduce((sum, id) => sum + (versions.get(id) ?? 0), 0);
+export const changesOfTodo = (key: string, agentId?: string): readonly TaskChange[] => todoChanges.get(idOf(key, agentOf(key, agentId))) ?? todoChanges.get(key) ?? [];
 /** What a todo update changed when there is no timeline to work it out from (the dashboard preview's sample). */
 export const setTodoChanges = (item: Item, changes: TaskChange[]) => void todoChanges.set(stepKey(item)!, changes);
