@@ -53,6 +53,7 @@ ${L("snake")} > i { animation: cp-snake 1.35s linear infinite; animation-delay: 
 const WRENCH_MASK = icon("Wrench", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>');
 // The merged steps row's icon (views.tsx StepsItem), at the 1.5 stroke Paseo draws its icons with.
 const LIST_TREE_MASK = icon("ListTree", '<g stroke-width="1.5"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></g>');
+const ON_RAIL = "[data-cp-on-rail]:has(+ [data-history-row-id] > div > [data-cp-indent])";
 const SUMMARY_ICON = `[data-testid="turn-summary"] > ${ROW_ICON}`;
 const REDRAW_MASK = icon("RefreshCw", '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
 // Paseo renders a popover once hidden (inline opacity 0, or parked at -9999px) to measure it, then places it. Animating
@@ -80,6 +81,15 @@ ${BUBBLE} { transition: box-shadow 0.6s ease-out; }
 [data-testid="turn-working-indicator"] > div > div:first-child { width: 20px !important; margin-left: 0 !important; align-items: center !important; }
 ${WORKING_DOTS}
 ${LOADERS}
+
+/* Paseo's compaction marker (Collapse turns keeps it native) drawn like the plugin's notice: 6px rows, 12px icon and text, the rule's color. */
+[data-history-row-id^="compaction_"] > div > div { padding: 6px 0 !important; gap: 10px !important; }
+[data-history-row-id^="compaction_"] > div > div > div:empty { background-color: var(--cp-rule) !important; }
+[data-history-row-id^="compaction_"] > div > div > div:not(:empty) { gap: 10px !important; }
+[data-history-row-id^="compaction_"] [role="progressbar"] { width: 12px !important; height: 12px !important; }
+[data-history-row-id^="compaction_"] [role="progressbar"] > div, [data-history-row-id^="compaction_"] [role="progressbar"] svg { width: 100% !important; height: 100% !important; inset: 0 !important; }
+[data-history-row-id^="compaction_"] :is([role="progressbar"], svg) circle, [data-history-row-id^="compaction_"] svg :is(path, line, circle) { stroke: var(--cp-muted) !important; }
+[data-history-row-id^="compaction_"] [dir] { font-size: 12px !important; color: var(--cp-muted) !important; }
 
 /* Queued messages: a dashed "not sent yet" row, quiet 26px icon actions; send-now keeps the accent. */
 [data-cp-part="queued"] { min-height: 36px !important; padding: 0 6px 0 12px !important; gap: 8px !important; align-items: center !important; box-sizing: border-box !important; border: 1px dashed var(--cp-rule) !important; border-radius: 12px !important; background-color: transparent !important; }
@@ -180,6 +190,8 @@ ${TRACK_PANEL} [role="menuitem"]:is(:hover, :focus-visible) > div { background-c
 [data-testid="command-center-panel"] [dir] > span[class*="unistyles"]:not([data-testid]) { background-color: transparent !important; color: var(--cp-accent, var(--colors-accent-bright)) !important; }
 [data-testid="command-center-panel"] button:not([data-testid^="command-center-tab-"], [data-testid="command-center-sublist-back"]) { margin: 0 6px !important; padding: 8px 10px !important; border-radius: 6px !important; }
 ${MENU_PICKER} > div:first-child > div { padding: 4px 12px !important; }
+/* The search field matches the rows: 13px text in a 32px strip. */
+${MENU_PICKER} > div:first-child input { padding-top: 6px !important; padding-bottom: 6px !important; font-size: 13px !important; }
 ${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]) { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; }
 /* Picker rows sit 4px inside a 12px card with a 1px border: 12 - 1 - 4 = 7px keeps their corners concentric with the card's. */
 [data-testid="combobox-desktop-container"]:not([${TAG}="models"]) :is(button, [role="option"]) { border-radius: 7px !important; }
@@ -500,6 +512,13 @@ ${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; l
 /* On the rail the plugin's rows sit flush, as in its own open group: no TIGHT margins (views.tsx), which space rows in the timeline. */
 [data-cp-indent] > [style="display: contents;"] > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 [data-cp-merged-away] { display: none !important; }
+/* A row Paseo keeps off an opened turn's rail (tagParts: data-cp-on-rail) draws the rail's line through its whole height, inside
+   Paseo's 8px row inset and 9px in like the rail; only while the next row still sits on a rail, so a turn just closed drops it.
+   Paseo's 16px gaps around it (no line could cross them) go: its own top margin and action row space it from the steps. */
+${ON_RAIL} { overflow: hidden; }
+${ON_RAIL} > div { position: relative; margin-bottom: 0 !important; }
+${ON_RAIL} > div::before { content: ""; position: absolute; left: 17px; top: 0; bottom: -100px; border-left: 1px solid var(--cp-rule); pointer-events: none; }
+[data-history-row-id]:has(+ [data-cp-on-rail] + [data-history-row-id] > div > [data-cp-indent]) > div { margin-bottom: 0 !important; } /* ON_RAIL's row before it; :has can't nest */
 /* Text between the turn's rows is one more step of the list: close to the rows on both sides, the same gap above and below
    (msg-item, here the rail, holds the gap below). */
 [data-cp-indent] > [data-testid="assistant-message"] { padding-top: 0 !important; padding-bottom: 0 !important; margin-top: calc(2 * var(--cp-d-pad)) !important; }

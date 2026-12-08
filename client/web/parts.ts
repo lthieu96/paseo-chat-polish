@@ -383,10 +383,22 @@ export function tagParts(roots: DomElement[]) {
   }
   // The turn's last row: the history row after it isn't on the rail (hidden steps skipped). Decided for the pair as either mounts, like footer-gap.
   const railOf = (row: DomElement | null | undefined) => (row?.hasAttribute("data-cp-merged-away") ? null : row?.querySelector(":scope > div > [data-cp-indent]:not([data-cp-indent='tail'])"));
+  // A row Paseo keeps off the rail inside an opened turn (a message sent while the turn ran, a compaction marker) carries the rail's
+  // line, so the turn reads as one. Between a row on the rail (or the opened summary's tail) and a row on it.
+  // shortcut: two such rows in a row leave the first off the rail; rare, mark from the next rail backwards if it shows up.
+  const onRail = (row: DomElement | null | undefined) => !!row && (row.hasAttribute("data-cp-on-rail") || !!row.querySelector(":scope > div > [data-cp-indent]"));
+  const markOnRail = (row: DomElement | null | undefined) => {
+    if (!row || row.hasAttribute("data-cp-merged-away") || row.querySelector(":scope > div > [data-cp-indent]")) return;
+    const between = onRail(visible(row.previousElementSibling, "previousElementSibling")) && !!railOf(visible(row.nextElementSibling, "nextElementSibling"));
+    between ? row.setAttribute("data-cp-on-rail", "") : row.removeAttribute("data-cp-on-rail");
+  };
   const markEnd = (row: DomElement | null | undefined) => {
     const rail = railOf(row), next = visible(row?.nextElementSibling, "nextElementSibling");
-    if (rail && next) next.hasAttribute("data-history-row-id") && !railOf(next) ? rail.setAttribute("data-cp-indent-end", "") : rail.removeAttribute("data-cp-indent-end");
+    if (rail && next) next.hasAttribute("data-history-row-id") && !railOf(next) && !next.hasAttribute("data-cp-on-rail") ? rail.setAttribute("data-cp-indent-end", "") : rail.removeAttribute("data-cp-indent-end");
   };
+  for (const row of within(roots, "[data-history-row-id]")) [visible(row.previousElementSibling, "previousElementSibling"), row, visible(row.nextElementSibling, "nextElementSibling")].forEach(markOnRail);
+  for (const rail of within(roots, "[data-cp-indent]")) for (const row of [rail.closest("[data-history-row-id]")]) [visible(row?.previousElementSibling, "previousElementSibling"), visible(row?.nextElementSibling, "nextElementSibling")].forEach(markOnRail);
+  regone.forEach((row) => markOnRail(visible(row.nextElementSibling, "nextElementSibling")));
   for (const rail of within(roots, "[data-cp-indent]")) markEnd(rail.closest("[data-history-row-id]"));
   for (const row of within(roots, "[data-history-row-id]")) markEnd(visible(row.previousElementSibling, "previousElementSibling"));
   regone.forEach(markEnd);
