@@ -68,6 +68,7 @@ function setRow(panel: DomElement, row: DomElement | null) {
   if (row && row.getAttribute(WIN) !== "row") row.setAttribute(WIN, "row");
 }
 
+const inFlowChild = (el: DomElement) => Array.from(el.children).find((c) => getComputedStyle(c).position !== "absolute") ?? null;
 const set = (el: DomElement, name: string, value: string) => el.getAttribute(name) !== value && el.setAttribute(name, value);
 
 // The window style tagWindow last saw; a switch re-tags the whole page, since the tags are skipped while it is off and the shell layers
@@ -83,15 +84,62 @@ const walked = new WeakSet<DomElement>();
 export function tagWindow(roots: DomElement[]) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
   const style = document.documentElement.getAttribute("data-cp-rt-window");
-  if (style !== lastStyle) roots = style ? [document.body as DomElement] : [];
+  const switched = style !== lastStyle;
+  if (switched) roots = style ? [document.body as DomElement] : [];
   lastStyle = style;
-  if (!style) return;
+  if (!style) return void (switched && alignWindowButtons(false));
+  tagChrome(roots, style);
+  if (switched) alignWindowButtons(style === "floating");
+  // Opening or closing the sidebar moves the header without mounting it again: measure again once the page settles.
+  else if (style === "floating") {
+    clearTimeout(alignTimer);
+    alignTimer = setTimeout(() => alignWindowButtons(lastStyle === "floating"), 300);
+  }
+}
+
+// ---- Floating: the window's buttons on the header's line ----
+// The panel's inset moves the header down, away from the macOS window buttons and the sidebar toggle beside them (Paseo lines those up
+// with the flat header). The toggle moves by CSS (--cp-w-btn-shift); the buttons through the desktop preload, by the offset Paseo gives
+// them (-4, sent again with every theme change, so followThemeColors calls realignWindowButtons after).
+// Paseo 0.20 draws the toggle at the window's corner (WindowSidebarMenuToggle: no testID, a window no-drag control with aria-expanded);
+// before, the sidebar's own close button.
+const SIDEBAR_TOGGLE = ':is([data-window-no-drag][aria-expanded], [data-testid="sidebar-close"])';
+let alignTimer: ReturnType<typeof setTimeout> | undefined;
+const PASEO_LIGHTS_OFFSET = -4;
+let buttonShift = 0;
+type DesktopWindow = { updateChrome?(update: { trafficLightOffsetY?: number }): Promise<unknown> };
+const desktopWindow = () => (globalThis as { paseoDesktop?: { window?: { getCurrentWindow?(): DesktopWindow } } }).paseoDesktop?.window?.getCurrentWindow?.();
+
+function alignWindowButtons(on: boolean) {
+  const header = on ? document.querySelector(`[${WIN}="header"]`) : null;
+  const toggle = on ? document.querySelector(SIDEBAR_TOGGLE) : null;
+  let shift = 0;
+  if (header && toggle) {
+    const h = header.getBoundingClientRect();
+    const t = toggle.getBoundingClientRect();
+    // The toggle's center before this shift: where the window buttons sit too.
+    shift = Math.round(h.top + h.height / 2 - (t.top + t.height / 2 - buttonShift));
+    // Paseo's preload ignores an offset over 10pt; then nothing moves rather than only the toggle.
+    if (Math.abs(PASEO_LIGHTS_OFFSET + shift) > 10) shift = 0;
+  } else if (on) return;
+  if (shift === buttonShift) return;
+  buttonShift = shift;
+  shift ? document.documentElement.style.setProperty("--cp-w-btn-shift", `${shift}px`) : document.documentElement.style.removeProperty("--cp-w-btn-shift");
+  sendButtonOffset();
+}
+
+const sendButtonOffset = () => void desktopWindow()?.updateChrome?.({ trafficLightOffsetY: PASEO_LIGHTS_OFFSET + buttonShift })?.catch(() => {});
+/** Sends the window buttons' offset again after Paseo reset it to its own (it does on a theme change). */
+export const realignWindowButtons = () => void (buttonShift && sendButtonOffset());
+
+function tagChrome(roots: DomElement[], style: string) {
   // Reads: the header row, the shell layers behind a new panel (floating only), the rows that take the right inset.
   const writes: Array<() => void> = [];
   // The main area: the header's wrapper and the panes under it, on a workspace and in Settings (both draw composer-dock-header).
   for (const header of within(roots, '[data-testid="composer-dock-header"]')) {
     // The header row is the first descendant with a bottom rule; found by style since its contents differ (no menu button in the desktop app).
-    for (let el = header.firstElementChild; el && el.getAttribute(WIN) !== "header"; el = el.firstElementChild)
+    // Paseo 0.20 puts Electron's absolute drag overlay and resizer before the row, so the walk skips absolute children.
+    for (let el = inFlowChild(header); el && el.getAttribute(WIN) !== "header"; el = inFlowChild(el))
       if (getComputedStyle(el).borderBottomWidth !== "0px") {
         const row = el;
         // Settings draws the header row empty (a drag strip): keep its height, drop its rule.
@@ -266,6 +314,8 @@ ${FLOAT} [data-testid="workspace-explorer-sidebar"] { padding-left: 8px !importa
 /* The desktop titlebar slot of the Explorer toggle is anchored to the window (top 0, right 4px), so floating's inset leaves it above and
    beside the header it belongs to: move it by the panel's inset plus border (8 + 1) to sit where it does in the flat layout. */
 ${FLOAT} [${WIN}="titlebar"] { margin-top: 9px; margin-right: 9px; }
+/* The sidebar toggle beside the macOS window buttons follows them down to the header's line (alignWindowButtons). */
+${FLOAT} ${SIDEBAR_TOGGLE} { transform: translateY(var(--cp-w-btn-shift, 0px)); }
 
 /* Resize handles keep their place and hit area (Paseo's spans the edge, or the gap when floating); a 2px accent line shows only on
    hover or while dragging. The Explorer's is Paseo's own highlight (3px, on hover and drag), thinned and moved into the gap. */

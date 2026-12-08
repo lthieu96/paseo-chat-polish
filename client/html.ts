@@ -10,6 +10,9 @@ export const htmlSchema = z.object({
   html: z.string(),
   heights: z.array(z.tuple([z.number(), z.number()])).min(1).optional(),
   stored: z.string().nullable().optional(),
+  // The call it came from, and whether this copy shows with the reply after it (Collapse turns; steps.ts claimPages).
+  callId: z.string().optional(),
+  attached: z.boolean().optional(),
 });
 export type HtmlData = z.output<typeof htmlSchema>;
 

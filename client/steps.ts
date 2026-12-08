@@ -439,7 +439,7 @@ function rebuild(agentId: string, cascade = true) {
     if (oldRuns.has(key)) touch(key);
   }
   if (cascade) for (const other of affected) rebuild(other, false);
-  if (evictedRows || affected.size || keys.some(stale)) onStale();
+  if (evictedRows || affected.size || keys.some(stale) || pagesArrived(list)) onStale();
 }
 
 /** A step the transformer made differently than it would now. Only a step made before its run was known and that turned out not to
@@ -611,3 +611,64 @@ export const runVersion = (head: string, agentId?: string) => idsOf(head, agentI
 export const changesOfTodo = (key: string, agentId?: string): readonly TaskChange[] => todoChanges.get(idOf(key, agentOf(key, agentId))) ?? todoChanges.get(key) ?? [];
 /** What a todo update changed when there is no timeline to work it out from (the dashboard preview's sample). */
 export const setTodoChanges = (item: Item, changes: TaskChange[]) => void todoChanges.set(stepKey(item)!, changes);
+
+// ---- Pages with their reply (Collapse turns) ----
+// Paseo 0.20 folds everything before a turn's last reply, an html_render page's row with it, and keeps only rows it takes for that reply
+// in view. So a page shows again with the reply after it: the reply's transformer makes the pages and the reply as its own rows, and the
+// page's own row (claimed) hides.
+
+const claimed = new Set<string>();
+const claimListeners = new Set<() => void>();
+// Replies transformed while no followed timeline had them yet: once one does, the transformer runs again if pages turn out to come first.
+const unmatched = new Set<string>();
+
+/** The completed html_render calls a finished reply shows: its turn's, before it, back to the reply before that no run holds. */
+export function pagesBefore(reply: Item): Extract<Item, { type: "tool_call" }>[] {
+  if (reply.type !== "assistant_message" || !reply.text.trim()) return [];
+  for (const [agentId, list] of lists) {
+    const at = list.findLastIndex((e) => e.item.type === "assistant_message" && e.item.text === reply.text);
+    if (at < 0) continue;
+    const pages: Extract<Item, { type: "tool_call" }>[] = [];
+    for (let i = at - 1; i >= 0 && continuesTurn(list[i]!, list[i + 1]!); i--) {
+      const step = list[i]!.item;
+      if (step.type === "assistant_message" && !places.has(idOf(stepKey(step) ?? "", agentId))) break;
+      if (step.type === "tool_call" && htmlData(step)) pages.unshift(step);
+    }
+    return pages;
+  }
+  unmatched.add(reply.text);
+  return [];
+}
+
+/** Marks pages as shown with their reply, so their own rows hide. */
+export function claimPages(callIds: readonly string[]) {
+  const added = callIds.filter((id) => !claimed.has(id));
+  if (!added.length) return;
+  added.forEach((id) => claimed.add(id));
+  queueMicrotask(() => claimListeners.forEach((fn) => fn()));
+}
+
+/** Before a re-transform: every reply claims its pages again (or doesn't, with Collapse turns off). */
+export function resetClaims() {
+  if (!claimed.size) return;
+  claimed.clear();
+  claimListeners.forEach((fn) => fn());
+}
+
+export const isClaimed = (callId: string) => claimed.has(callId);
+export function subscribeClaims(fn: () => void) {
+  claimListeners.add(fn);
+  return () => void claimListeners.delete(fn);
+}
+
+/** Whether a reply transformed before its timeline arrived turns out to have pages in `list` (then everything is transformed again). */
+function pagesArrived(list: readonly Entry[]) {
+  if (!unmatched.size) return false;
+  let found = false;
+  for (const { item } of list) {
+    if (item.type !== "assistant_message" || !unmatched.has(item.text)) continue;
+    unmatched.delete(item.text);
+    found ||= pagesBefore(item).length > 0;
+  }
+  return found;
+}

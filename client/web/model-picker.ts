@@ -33,7 +33,7 @@ const HEADER = `${MODEL_POP} [data-cp-part="header"]`;
 // Every row of the model list: models, the older-models fold, profiles and Create profile.
 const ROWS = `:is(${MODEL_ROW}, [data-testid^="model-fold-"], [data-testid="model-profiles-empty"], [data-testid^="model-profile-row-"])`;
 // A choice in one of the composer's pickers (models, thinking, mode: the popovers tagged with TAG).
-const PICKER_ROW = `:is([data-combobox-option-index] > button, ${MODEL_ROW})`;
+const PICKER_ROW = `:is([data-combobox-option-index] > :is(button, [role="option"]), ${MODEL_ROW})`;
 const PICKER = `${POP}[${TAG}] ${PICKER_ROW}`;
 
 // The plugin's rail replaces Paseo's, which stays mounted (hidden) so the plugin's rail can drive it. Rows are inset 6px with a 2px gap, as

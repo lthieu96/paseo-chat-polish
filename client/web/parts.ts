@@ -211,7 +211,8 @@ function tagSettings(roots: DomElement[]) {
       const pill = radius >= 999;
       if (el.tagName === "BUTTON" || el.getAttribute("role") === "button") {
         // Pill buttons with a label (selects like "System ⌄", "Show setup again") take the controls' 8px; switches and badges have no text and stay round.
-        if ((pill ? !!el.textContent?.trim() : radius >= 10) && height >= 24 && height <= 48) tags.push([el, "data-cp-set", "control"]);
+        // A segmented control's options (Paseo 0.20: pills marked aria-selected, on a track of their own) stay Paseo's.
+        if ((pill ? !!el.textContent?.trim() : radius >= 10) && height >= 24 && height <= 48 && !el.hasAttribute("aria-selected")) tags.push([el, "data-cp-set", "control"]);
       } else if (!pill && (el.getAttribute("role") === "alert" || (border && radius >= 8 && height >= 44))) tags.push([el, "data-cp-set", "card"]);
     }
   }
@@ -271,6 +272,11 @@ export function runningRemoved(nodes: Array<{ from: DomElement }>) {
 }
 
 /** Tags the parts above, for selectors that would otherwise need :has() or a slow "X *". */
+// A row of a turn Paseo opened: each sits in an IndentRail inside its history row (top-level rows carry a testID or inline style there).
+const RAIL = "[data-history-row-id] > div > div:not([data-testid]):not([style])";
+/** Whether a plugin view (its root element on the web) renders inside a turn Paseo opened. Native refs have no closest: false. */
+export const inOpenedTurn = (node: unknown) => !!(node as Partial<DomElement> | null)?.closest?.(`${RAIL}, [data-history-row-id] > div > [data-cp-indent]`); // tagged rails gain an inline style (--cp-enter-delay)
+
 export function tagParts(roots: DomElement[]) {
   tagSettings(roots);
   for (const [child, parentOf, part] of PARTS) for (const el of within(roots, child)) parentOf(el)?.setAttribute("data-cp-part", part);
@@ -339,14 +345,14 @@ export function tagParts(roots: DomElement[]) {
   // Paseo 0.14+ draws an opened turn's rows each in an IndentRail inside its history row, and ends the summary's row with an empty
   // one. Tagged by what they hold, so no styles are read while rows mount: a Paseo item (testID), a plugin view (display: contents)
   // or nothing. Top-level items and plugin rows sit one level up, and carry a testID or an inline style themselves.
-  for (const el of within(roots, "[data-history-row-id] > div > div:not([data-testid]):not([style])")) {
+  for (const el of within(roots, RAIL)) {
     const first = el.firstElementChild;
     if (!first || first.hasAttribute("data-testid") || first.getAttribute("style") === "display: contents;") el.setAttribute("data-cp-indent", first ? "" : "tail");
-    // Rows of a turn just opened rise in top-down, a few ms apart, in place of the plugin group's height reveal: a list row's height
-    // can't be animated, Paseo's virtual list re-measures it every frame.
-    if (first && Date.now() - turnOpenedAt < ENTER_WINDOW_MS) {
+    // Rows of a turn just opened rise in top-down, a few ms apart. Opacity and transform only: animating their height (or clipping them
+    // and sliding every row below) made Paseo re-measure or re-layer the list each frame, and lagged.
+    if (first && Date.now() - turnOpenedAt < ENTER_WINDOW_MS && !el.hasAttribute("data-cp-enter")) {
       el.setAttribute("data-cp-enter", "");
-      el.style.setProperty("--cp-enter-delay", `${Math.min(entering++, 8) * 15}ms`);
+      el.style.setProperty("--cp-enter-delay", `${Math.min(entering++, 5) * 15}ms`);
     }
   }
   // A row's details opened now (its body is new in a row already on screen) fade in; remounted ones show at once.
@@ -356,14 +362,28 @@ export function tagParts(roots: DomElement[]) {
   for (const section of within(roots, '[data-cp-part="detail-scroll"] > div > div')) {
     if (section.firstElementChild?.hasAttribute("dir") && section.children.length === 2) section.setAttribute("data-cp-part", "tool-section");
   }
-  // The turn's last row: the history row after it isn't on the rail. Decided for the pair as either mounts, like footer-gap.
-  const railOf = (row: DomElement | null | undefined) => row?.querySelector(":scope > div > [data-cp-indent]:not([data-cp-indent='tail'])");
+  // A step merged into another row (Collapse turns keeps it as an empty plugin row for Paseo's count) takes no room in the list.
+  const visible = (row: DomElement | null | undefined, step: "nextElementSibling" | "previousElementSibling") => {
+    while (row?.hasAttribute("data-cp-merged-away")) row = row[step];
+    return row;
+  };
+  const regone: DomElement[] = [];
+  for (const marker of within(roots, '[data-testid="cp-hidden-step"]')) {
+    const row = marker.closest("[data-history-row-id]");
+    if (!row || row.hasAttribute("data-cp-merged-away")) continue;
+    row.setAttribute("data-cp-merged-away", "");
+    const before = visible(row.previousElementSibling, "previousElementSibling");
+    if (before) regone.push(before);
+  }
+  // The turn's last row: the history row after it isn't on the rail (hidden steps skipped). Decided for the pair as either mounts, like footer-gap.
+  const railOf = (row: DomElement | null | undefined) => (row?.hasAttribute("data-cp-merged-away") ? null : row?.querySelector(":scope > div > [data-cp-indent]:not([data-cp-indent='tail'])"));
   const markEnd = (row: DomElement | null | undefined) => {
-    const rail = railOf(row), next = row?.nextElementSibling;
+    const rail = railOf(row), next = visible(row?.nextElementSibling, "nextElementSibling");
     if (rail && next) next.hasAttribute("data-history-row-id") && !railOf(next) ? rail.setAttribute("data-cp-indent-end", "") : rail.removeAttribute("data-cp-indent-end");
   };
   for (const rail of within(roots, "[data-cp-indent]")) markEnd(rail.closest("[data-history-row-id]"));
-  for (const row of within(roots, "[data-history-row-id]")) markEnd(row.previousElementSibling);
+  for (const row of within(roots, "[data-history-row-id]")) markEnd(visible(row.previousElementSibling, "previousElementSibling"));
+  regone.forEach(markEnd);
   // Labels mounted or changed in this batch; a running label's new text (the next step) rises in like the plugin merged row's.
   for (const label of new Set([...within(roots, LABEL), ...roots.map((root) => root.closest(LABEL))])) {
     if (!label) continue;

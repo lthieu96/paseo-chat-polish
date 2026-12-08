@@ -7,8 +7,8 @@ import { Dimensions, Platform, View } from "react-native";
 import { Dashboard } from "./client/dashboard";
 import { clearImageCache } from "./client/images";
 import { sidebarIcon } from "./client/mark";
-import { agentEventData, hideableKind, imageData, turnMarkdown, imagesSchema, noticeData, noticeSchema, planSchema, stepsSchema, thoughtSchema, todoData, todoSchema, toolData, toolSchema } from "./client/model";
-import { followAgent, isTodo, isTurnTrigger, onShownAgent, onStaleSteps, onUnplacedStep, placeStep, resetMade, setReplyFolding, setStepSkip, stepKey, type Phase } from "./client/steps";
+import { agentEventData, hideableKind, imageData, turnMarkdown, imagesSchema, noticeData, noticeSchema, planSchema, hiddenSchema, replySchema, stepsSchema, thoughtSchema, todoData, todoSchema, toolData, toolSchema } from "./client/model";
+import { claimPages, followAgent, isTodo, isTurnTrigger, onShownAgent, onStaleSteps, onUnplacedStep, pagesBefore, placeStep, resetClaims, resetMade, setReplyFolding, setStepSkip, stepKey, type Phase } from "./client/steps";
 import { renderDiagram } from "./shared/diagram";
 import { currentLanguage, followLocale, t } from "./client/i18n";
 import { isPhone, polishesChat, rememberedPhoneChat, rememberPhoneChat } from "./client/phone";
@@ -17,7 +17,7 @@ import { bindThemeRegistry, currentTheme, registerTheme, subscribeTheme } from "
 import { addIconSet, bindPromptKeys, centerControlText, clampUserMessages, renderUserMarkdown, iconTwins, jumpToPrompt, openAgentIds, paintSidebar, subagentPaneShown, tagWindow, redrawDiagrams, setCompactHandler, readHostAppearance, restyleNative, selectionCopyMenu, setLanguage, followThemeColors, stackImages, fileChips, setLetterSpacing, setRailProviders, setRichText, stylePluginViews, nativeIconSet, watchDom, composerMentions, composerNear } from "./client/web";
 import { getTheme, THEME_CATALOG_ID, themeSchema } from "./shared/theme";
 import { getIconSet, getPrefs, type Prefs } from "./shared/timeline";
-import { HtmlItem, ImagesItem, NoticeItem, StackViewerHost, PlanItem, RecapItem, StepsItem, ThoughtItem, TodoItem, ToolItem } from "./client/views";
+import { HtmlItem, ImagesItem, NoticeItem, StackViewerHost, PlanItem, RecapItem, ReplyItem, StepsItem, ThoughtItem, TodoItem, ToolItem } from "./client/views";
 import { htmlData, htmlSchema } from "./client/html";
 import { recapSchema } from "./shared/recap";
 import { AGENT_SOURCE, MODEL_SOURCE, searchAgents, searchModels } from "./shared/composer";
@@ -180,7 +180,10 @@ export default function contribute(client: PluginClientContext) {
     if (!merging()) return undefined;
     const placed = placeStep(item, phase);
     if (!placed) return undefined;
-    return placed.as === "none" ? { items: [] } : one("steps", { head: placed.key });
+    if (placed.as === "head") return one("steps", { head: placed.key });
+    // Collapse turns: Paseo 0.20 folds a turn and counts its summary from the steps plugin rows stand for, so a merged-away step keeps an
+    // empty row (a reply doesn't: it isn't counted, and Paseo would take it for the turn's last reply).
+    return readHostAppearance().chatDisplay === "collapseTurns" && item.type !== "assistant_message" ? one("hidden", {}) : { items: [] };
   };
 
   // A todo update on its own row. Paseo splits one update that completes a task and starts the next into two rows with the same list;
@@ -209,7 +212,7 @@ export default function contribute(client: PluginClientContext) {
             return event ? one("tool", event) : undefined;
           }
           const page = htmlData(item);
-          if (page) return one("html", page);
+          if (page) return one("html", { ...page, callId: item.callId });
           const kind = hideableKind(item);
           if (kind && currentPrefs().hidden.includes(kind)) return { items: [] };
           // Like Paseo: the approval card shows a pending plan, so the call itself stays out of the chat until resolved.
@@ -235,6 +238,12 @@ export default function contribute(client: PluginClientContext) {
         transform: ({ item, phase }) => {
           const merged = stepRow(item, phase);
           if (merged) return merged;
+          // Collapse turns folds a page's own row with the turn: the reply after it shows it (steps.ts pagesBefore).
+          const pages = phase === "complete" && readHostAppearance().chatDisplay === "collapseTurns" ? pagesBefore(item) : [];
+          if (pages.length) {
+            claimPages(pages.map((p) => p.callId));
+            return { items: [...pages.flatMap((p) => one("html", { ...htmlData(p)!, callId: p.callId, attached: true }).items), ...one("reply", { text: item.text }).items] };
+          }
           const data = currentPrefs().images === "native" ? undefined : imageData(item.text, currentLanguage());
           return data ? one("images", data) : undefined;
         },
@@ -263,6 +272,7 @@ export default function contribute(client: PluginClientContext) {
     foldReplies();
     removeTransformers();
     resetMade();
+    resetClaims();
     removeTransformers = addTransformers();
   };
   // A step transformed before its run was known renders wrong until Paseo transforms again; batch those.
@@ -364,6 +374,8 @@ export default function contribute(client: PluginClientContext) {
   client.addTimelineRenderer({ kind: `${KIND}-notice`, version: 1, schema: noticeSchema, Component: NoticeItem });
   client.addTimelineRenderer({ kind: `${KIND}-images`, version: 1, schema: imagesSchema, Component: ImagesItem });
   client.addTimelineRenderer({ kind: `${KIND}-steps`, version: 1, schema: stepsSchema, Component: StepsItem });
+  client.addTimelineRenderer({ kind: `${KIND}-hidden`, version: 1, schema: hiddenSchema, Component: () => <View testID="cp-hidden-step" /> });
+  client.addTimelineRenderer({ kind: `${KIND}-reply`, version: 1, schema: replySchema, Component: ReplyItem });
   client.addTimelineRenderer({ kind: `${KIND}-recap`, version: 1, schema: recapSchema, Component: RecapItem });
   client.addTimelineRenderer({ kind: `${KIND}-html`, version: 1, schema: htmlSchema, Component: HtmlItem });
 

@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { openExternalUrl, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { copyText, ScrollView, StreamedText, useToast } from "@getpaseo/plugin/client/ui";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { copyText, Markdown, ScrollView, StreamedText, useToast } from "@getpaseo/plugin/client/ui";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
 import type { z } from "zod";
@@ -9,8 +9,8 @@ import { readImage } from "../shared/image";
 import { loadImage } from "./images";
 import type { Recap } from "../shared/recap";
 import type { IconKind } from "../shared/timeline";
-import { imageData, todoData, toolData, type imagesSchema, type noticeSchema, type planSchema, type stepsSchema, type thoughtSchema, type todoSchema, type ToolData, type Tone } from "./model";
-import { changesOfTodo, noteShownAgent, runOf, runVersion, stepKey, stepSummary, subscribeRun, type TaskChange } from "./steps";
+import { imageData, todoData, toolData, type imagesSchema, type noticeSchema, type planSchema, type replySchema, type stepsSchema, type thoughtSchema, type todoSchema, type ToolData, type Tone } from "./model";
+import { changesOfTodo, isClaimed, noteShownAgent, runOf, runVersion, stepKey, stepSummary, subscribeClaims, subscribeRun, type TaskChange } from "./steps";
 import { contrast, isHex } from "../shared/theme";
 import { isDark as isDarkHex, mix } from "./web/color";
 import type { Translator } from "../shared/i18n";
@@ -19,7 +19,7 @@ import { highlight, highlightShell, highlightShellBlock, SYNTAX_THEMES, type Spa
 import { Icon } from "./icons";
 import { usePrefs } from "./prefs";
 import { useCurrentTheme } from "./theme-registry";
-import { followExpansionAtBottom, loadPaseoLightbox, readHostAppearance, type HostAppearance, type PaseoLightbox } from "./web";
+import { followExpansionAtBottom, inOpenedTurn, loadPaseoLightbox, readHostAppearance, type HostAppearance, type PaseoLightbox } from "./web";
 import type { HtmlData } from "./html";
 import { closeStackViewer, registerStackViewerHost, setStackViewerIndex, useStackViewer } from "./stack-viewer";
 import { HtmlFrame, lastFrameHeight, liveColors, useHovered, useHtmlTheme, windowButtonsInset } from "./html-frame";
@@ -630,6 +630,11 @@ export function MergedSteps(
 ) {
   const { item, theme, layout, steps, ms, growing, defaultOpen } = props;
   const [open, toggle] = useDisclosure(!!defaultOpen);
+  // Inside a turn Paseo opened, Paseo's summary row already heads these steps (Paseo 0.20 folds merged turns): list them without a header.
+  const box = useRef<View>(null);
+  const [inTurn, setInTurn] = useState(false);
+  // Checked again once a run grows past one step: a lone step renders as itself, without this box.
+  useLayoutEffect(() => setInTurn(inOpenedTurn(box.current)), [steps.length > 1]);
   const t = useT();
   const lang = useLanguage();
   const icons = !!useIndent("steps");
@@ -663,8 +668,14 @@ export function MergedSteps(
   if (steps.length < 2) return steps[0] ? step(steps[0], false) : null;
   const c = theme.colors;
   const failed = steps.filter((s) => s.item.type === "tool_call" && s.item.status === "failed").length;
+  if (inTurn)
+    return (
+      <View ref={box} {...({ dataSet: { cpTurnSteps: "" } } as object)}>
+        {steps.map((s) => step(s))}
+      </View>
+    );
   return (
-    <View style={TIGHT[density]}>
+    <View ref={box} style={TIGHT[density]}>
       <Row
         theme={theme}
         compact={layout.compact}
@@ -1491,8 +1502,22 @@ export function HtmlItem({ item, theme, agentId }: PluginTimelineItemProps<HtmlD
   const t = useT();
   // In the chat, the colors the app has applied (see liveColors); the dashboard's preview draws in the theme it's previewing.
   const shown = useMemo(() => (Platform.OS === "web" && agentId !== "preview" ? { ...theme, colors: liveColors(theme.colors) } : theme), [theme, agentId]);
+  // A page the reply after it shows (Collapse turns) leaves its own row empty; the history row hides (tagParts, like a merged-away step).
+  const { callId, attached } = item.data;
+  const moved = useSyncExternalStore(subscribeClaims, () => !attached && !!callId && isClaimed(callId));
+  if (moved) return <View testID="cp-hidden-step" />;
   if (Platform.OS === "web") return item.data.stored === undefined ? <HtmlPage {...item.data} theme={shown} /> : <StoredHtmlPage {...item.data} theme={shown} />;
   return <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13, paddingVertical: 4 }}>{t("chat.htmlNative", { title: item.data.title })}</Text>;
+}
+
+/** A reply the plugin draws so the pages before it count as the same reply (Collapse turns), laid out like Paseo's own (assistant-message). Paseo's own row
+ * ends 12px lower than its 12px padding (measured on 0.20.2), so the bottom pads 24. */
+export function ReplyItem({ item }: PluginTimelineItemProps<z.output<typeof replySchema>>) {
+  return (
+    <View testID="assistant-message" style={[{ paddingTop: 12, paddingBottom: 24 }, Platform.OS === "web" ? ({ userSelect: "text" } as object) : null]}>
+      <Markdown>{item.data.text}</Markdown>
+    </View>
+  );
 }
 
 /** A page Paseo cut to fit the timeline, loaded whole from where html_render stored it. */

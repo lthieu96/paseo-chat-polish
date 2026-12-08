@@ -44,7 +44,10 @@ export const SECONDARY = ':is([data-testid="permission-request-deny"], [data-tes
 // Other permission actions, such as "Implement with Auto" on plans (Paseo 0.13) or OpenCode's "Allow once"; either variant.
 export const ACTION = '[data-testid^="permission-request-action-"]';
 export const WORKING_BOX = '[data-cp-part="loader"]';
-export const SURFACE = ':is([data-testid="combobox-desktop-container"], [data-cp-part="menu"], [role="menu"], [role="listbox"], [data-testid="command-center-panel"])';
+// Paseo 0.20 wraps a search picker's options in a listbox inside the picker: that one is part of the picker, not a surface of its own.
+// The plugin's @ list (composer-mentions) is one too. :where keeps the specificity of a bare [role=listbox], which the @ list's own rules beat.
+export const LISTBOX = '[role="listbox"]:where(:not([data-testid="combobox-desktop-container"] [role="listbox"], [data-cp-mention-group]))';
+export const SURFACE = `:is([data-testid="combobox-desktop-container"], [data-cp-part="menu"], [role="menu"], ${LISTBOX}, [data-testid="command-center-panel"])`;
 // A SURFACE as an ancestor, tagged by tagParts. Its testIDs and roles sit on most ancestors, so `${SURFACE} x` walked every ancestor of
 // every x in the page; a rare attribute lets the browser reject them at once (plugin CSS cost of a full style recalc: ~9ms to ~4ms at 1.8k nodes).
 export const IN_SURFACE = "[data-cp-surface]";

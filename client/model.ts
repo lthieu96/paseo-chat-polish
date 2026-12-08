@@ -45,6 +45,10 @@ export const planSchema = z.object({ text: z.string(), phase: z.enum(["streaming
 export const thoughtSchema = z.object({ text: z.string(), phase: z.enum(["streaming", "complete"]) });
 /** A merged run of steps, named by its first step's key (client/steps.ts holds the steps). */
 export const stepsSchema = z.object({ head: z.string() });
+/** A step merged into another row, drawn as nothing: Paseo 0.20 counts a turn's work by the steps its plugin rows stand for. */
+export const hiddenSchema = z.object({});
+/** A reply drawn by the plugin (with Paseo's Markdown) so pages can come before it as rows of the same reply: see steps.ts pagesBefore. */
+export const replySchema = z.object({ text: z.string() });
 /** A todo update on its own row: the list at that point, and the task then in progress (its active form). */
 export const todoSchema = z.object({
   items: z.array(z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) })),

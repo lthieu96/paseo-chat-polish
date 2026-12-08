@@ -1,6 +1,6 @@
 // The Chat Polish design for what Paseo draws itself: chat chrome, composer, cards, popovers, tool rows and markdown.
 import { icon } from "./icons";
-import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, LANG, LIMIT, MD, MERMAID_SOURCE, MSG, DOC_MD, PERMISSION, PLAN, QUESTION, ROW, ROW_HEAD, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
+import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, LANG, LIMIT, MD, MERMAID_SOURCE, MSG, DOC_MD, PERMISSION, PLAN, QUESTION, ROW, ROW_HEAD, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, LISTBOX, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
 
 // Values come from CSS variables set by setNativeColors (restyle.ts), so a theme switch restyles without re-tagging.
 
@@ -65,7 +65,7 @@ const MENU_PICKER = `[data-testid="combobox-desktop-container"]:not([${TAG}="mod
 // Floating surfaces drawn alike: pickers, Paseo's menus (tagged by tagParts), Command Center.
 // Paseo's own menus (role=menu, MenuSurface) open with an animation of their own (cut to 40ms by quickMenus); a second one on top
 // fought it frame by frame, so only surfaces that open still get cp-pop.
-const POPOVER = `:is(:is([data-testid="combobox-desktop-container"], [data-testid="chat-outline-preview"]):not([style*="opacity: 0"]), [data-testid="context-window-details"][style*="FadeIn"], :is([data-cp-setting-menu], [role="listbox"]):not([hidden]):not([aria-hidden="true"]):not([data-state="closed"]):not([style*="opacity: 0"])):not([style*="-9999"], [style*="FadeOut"], [data-cp-glide], [data-cp-swap], [data-cp-ghost])`;
+const POPOVER = `:is(:is([data-testid="combobox-desktop-container"], [data-testid="chat-outline-preview"]):not([style*="opacity: 0"]), [data-testid="context-window-details"][style*="FadeIn"], :is([data-cp-setting-menu], ${LISTBOX}):not([hidden]):not([aria-hidden="true"]):not([data-state="closed"]):not([style*="opacity: 0"])):not([style*="-9999"], [style*="FadeOut"], [data-cp-glide], [data-cp-swap], [data-cp-ghost])`;
 
 // The chat's own chrome from the "Chat Surfaces" design: turn footer, composer, prompts, outline rail.
 const CHAT_CHROME_CSS = `
@@ -122,6 +122,9 @@ ${SURFACE} { border-radius: 12px !important; border-color: var(--cp-rule) !impor
 ${SURFACE} { background-color: var(--cp-control) !important; }
 :root:is(.light, .pluginLight) ${SURFACE} { background-color: var(--cp-raised) !important; }
 ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]) { border-radius: 16px !important; }
+/* Paseo 0.20's segmented controls in a popup (Usage options): pill options on a track in surface2, which the lifted popup color hid. */
+${IN_SURFACE} [role="button"][aria-selected]:not([data-testid^="model-row-"]) { border-radius: 9999px !important; corner-shape: round; }
+:root:not(.light, .pluginLight) ${IN_SURFACE} :has(> [role="button"][aria-selected]:not([data-testid^="model-row-"])) { background-color: color-mix(in srgb, var(--cp-control), #000 22%) !important; }
 /* Reset inherited cursor styles throughout the popup; restore pointer only across active rows. */
 ${SURFACE}, ${IN_SURFACE} * { cursor: default !important; }
 ${IN_SURFACE} :is(input, textarea, [contenteditable="true"]) { cursor: text !important; }
@@ -134,7 +137,7 @@ ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a
 :root:is(.light, .pluginLight) ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--cp-raised), var(--cp-fg) 8%) !important; }
 /* Paseo focuses a menu's first item on open and lights it like a hovered one: with the pointer on another item, only that one lights
    (a picker's current choice keeps its fill). */
-:root ${IN_SURFACE}:has(:is([role="menuitem"], [data-combobox-option-index] > button):hover) :is([role="menuitem"], [data-combobox-option-index] > button):not(:hover):not(:disabled):not([data-cp-picked]) { background-color: transparent !important; }
+:root ${IN_SURFACE}:has(:is([role="menuitem"], [data-combobox-option-index] > :is(button, [role="option"])):hover) :is([role="menuitem"], [data-combobox-option-index] > :is(button, [role="option"])):not(:hover):not(:disabled):not([data-cp-picked]) { background-color: transparent !important; }
 /* The composer's track panels (subagents, tasks) light a row on a child inset 4px; the fill goes there, not on the full-width row, or both show. */
 :root ${TRACK_PANEL} [role="menuitem"]:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { background-color: transparent !important; }
 ${TRACK_PANEL} [role="menuitem"] > div { border-radius: 11px !important; }
@@ -172,12 +175,12 @@ ${TRACK_PANEL} [role="menuitem"]:is(:hover, :focus-visible) > div { background-c
 /* Command Center marks a query's match with a filled box (a nested Text, the only spans there with a style class besides the
    file row's name and path, which carry testIDs). Draw it as accent text instead, like the plugin's other menus. */
 [data-testid="command-center-panel"] [dir] > span[class*="unistyles"]:not([data-testid]) { background-color: transparent !important; color: var(--cp-accent, var(--colors-accent-bright)) !important; }
-[data-testid="command-center-panel"] button:not([data-testid^="command-center-tab-"]) { margin: 0 6px !important; padding: 8px 10px !important; border-radius: 6px !important; }
+[data-testid="command-center-panel"] button:not([data-testid^="command-center-tab-"], [data-testid="command-center-sublist-back"]) { margin: 0 6px !important; padding: 8px 10px !important; border-radius: 6px !important; }
 ${MENU_PICKER} > div:first-child > div { padding: 4px 12px !important; }
-${MENU_PICKER} > div:nth-child(2) button { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; }
+${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]) { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; }
 /* Picker rows sit 4px inside a 12px card with a 1px border: 12 - 1 - 4 = 7px keeps their corners concentric with the card's. */
-[data-testid="combobox-desktop-container"]:not([${TAG}="models"]) button { border-radius: 7px !important; }
-:is(:is(${MENU_PICKER} > div:nth-child(2) button, [data-cp-part="menu"] [role="menuitem"]) > div:nth-child(2), [data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2)) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
+[data-testid="combobox-desktop-container"]:not([${TAG}="models"]) :is(button, [role="option"]) { border-radius: 7px !important; }
+:is(:is(${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]), [data-cp-part="menu"] [role="menuitem"]) > div:nth-child(2), [data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2)) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
 
 /* The sidebar's host picker draws its own rows (a combobox with children, not options): the menus' 28px rows, 13px/500 labels, 4px insets. */
 [data-testid="combobox-desktop-container"]:not([${TAG}]):has([data-testid="sidebar-host-add"]) > div:first-child > div { padding: 4px 0 !important; }
@@ -433,9 +436,12 @@ ${ROW_ICON} svg { width: 15px !important; height: 15px !important; }
 /* Paseo swaps a row's icon for a chevron on hover and while open. Like the plugin's rows, keep the icon (cached by tagParts) and show the chevron at the row's end. */
 ${ROW_ICON}[data-cp-chev] { position: static !important; justify-content: flex-start !important; }
 ${ROW_ICON}[data-cp-chev]::before { content: ""; align-self: flex-start; flex-shrink: 0; width: 15px; height: 15px; margin: 2.5px 0 0 2px; background-color: var(--cp-muted); -webkit-mask: var(--cp-row-icon, ${WRENCH_MASK}) center / 15px no-repeat; mask: var(--cp-row-icon, ${WRENCH_MASK}) center / 15px no-repeat; }
-${ROW_ICON}[data-cp-chev] > div { position: absolute !important; right: 4px; top: 50%; width: 12px !important; height: 12px !important; margin-top: -6px; opacity: 0.7; display: flex !important; align-items: center !important; justify-content: center !important; }
+/* At the reading column's edge (12px in from the button, which bleeds 13px past it), fading in and turning as the plugin's chevron does
+   (Row in views.tsx: 80ms, 100ms). Paseo mounts it on hover and keeps the same element open, so the turn is a transition. */
+@keyframes cp-chev-in { from { opacity: 0; } }
+${ROW_ICON}[data-cp-chev] > div { position: absolute !important; right: 12px; top: 50%; width: 12px !important; height: 12px !important; margin-top: -6px; opacity: 0.7; display: flex !important; align-items: center !important; justify-content: center !important; animation: cp-chev-in 80ms cubic-bezier(0.23, 1, 0.32, 1) both; transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1); }
 ${ROW_ICON}[data-cp-chev] svg { width: 9px !important; height: 9px !important; }
-${ROW_ICON}[data-cp-chev] + div { padding-right: 18px !important; }
+${ROW_ICON}[data-cp-chev] + div { padding-right: 24px !important; }
 [data-cp-part="row-label"] > [dir]:first-child { color: var(--cp-fg) !important; }
 /* Row icons hidden per kind (Paseo's groups count as merged rows, its single calls as tool calls): the slot collapses; an open or hovered row keeps its chevron at the row's end. */
 ${([["tool-call-group", "steps"], ["turn-summary", "steps"], ["tool-call-badge", "tool"]] as const)
@@ -473,8 +479,9 @@ ${ROW}[data-cp-open] > ${ROW_HEAD} { opacity: 1 !important; }
    drawn where Paseo's sits), and its spacing. The plugin row gets that from TIGHT plus Paseo's 16px between timeline items; the summary
    shares its prompt's item, so it adds both. Open, it sits on its rail with no gap. */
 ${SUMMARY_ICON} { --cp-row-icon: ${LIST_TREE_MASK} !important; position: relative; }
+/* Idle, drawn where the hover rule (ROW_ICON[data-cp-chev]) puts it, 2px and 2.5px into the slot, so hovering doesn't move it. */
 ${SUMMARY_ICON}:not([data-cp-chev]) > div { opacity: 0; }
-${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; left: 3px; top: 2px; width: 15px; height: 15px; background-color: var(--cp-muted); -webkit-mask: var(--cp-row-icon) center / 15px no-repeat; mask: var(--cp-row-icon) center / 15px no-repeat; }
+${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; left: 2px; top: 2.5px; width: 15px; height: 15px; background-color: var(--cp-muted); -webkit-mask: var(--cp-row-icon) center / 15px no-repeat; mask: var(--cp-row-icon) center / 15px no-repeat; }
 :root[data-cp-rt-icon-steps="hide"] ${SUMMARY_ICON}::before { display: none !important; }
 [data-testid="turn-summary"] { margin-top: calc(16px + var(--cp-d-row-top)) !important; }
 [data-testid="turn-summary"]:not([data-cp-open]) { margin-bottom: calc(16px + var(--cp-d-row-bottom)) !important; }
@@ -483,18 +490,24 @@ ${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; l
 [data-cp-indent] { margin-left: 9px !important; padding-left: 15px !important; border-left-color: var(--cp-rule) !important; }
 [data-cp-indent="tail"] { padding-bottom: 3px !important; }
 [data-cp-indent] > [data-testid="tool-call-badge"] { margin-bottom: 0 !important; }
-/* After the last row the rail runs 3px on and the reply follows as it does the plugin's open group (Paseo already leaves 1px before it); nothing follows on the rail, so a margin is safe. */
-[data-cp-indent-end] { padding-bottom: 3px !important; margin-bottom: calc(15px + var(--cp-d-row-bottom)) !important; }
+/* After the last row the rail runs 3px on and the reply follows as it does the plugin's open group; nothing follows on the rail, so a margin is safe. */
+[data-cp-indent-end] { padding-bottom: 3px !important; margin-bottom: calc(16px + var(--cp-d-row-bottom)) !important; }
+/* On the rail the plugin's rows sit flush, as in its own open group: no TIGHT margins (views.tsx), which space rows in the timeline. */
+[data-cp-indent] > [style="display: contents;"] > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+[data-cp-merged-away] { display: none !important; }
 /* Text between the turn's rows is one more step of the list: close to the rows on both sides, the same gap above and below
    (msg-item, here the rail, holds the gap below). */
 [data-cp-indent] > [data-testid="assistant-message"] { padding-top: 0 !important; padding-bottom: 0 !important; margin-top: calc(2 * var(--cp-d-pad)) !important; }
 [data-cp-indent][data-cp-part="msg-item"] { padding-bottom: calc(2 * var(--cp-d-pad)) !important; }
-/* A turn just opened (tagParts: data-cp-enter on its rows) rises in top-down; a row's details fade in when opened. Opacity and transform
-   only: the list's rows keep their measured height. The rail itself stays put, so its line doesn't shimmer. */
+/* A turn just opened: its rows (tagParts: data-cp-enter) rise in top-down, a few ms apart. Opacity and transform on the row's content, so the rail's
+   line stays put: a plugin view's display: contents wrapper has no box to move, so its child does, and the steps the plugin lists in
+   an opened turn (MergedSteps: data-cp-turn-steps) each take their turn. */
 @keyframes cp-enter { from { opacity: 0; transform: translateY(-4px); } }
-[data-cp-indent][data-cp-enter] > * { animation: cp-enter 160ms cubic-bezier(0.23, 1, 0.32, 1) var(--cp-enter-delay, 0ms) both; }
+:is([data-cp-indent][data-cp-enter] > :not([style="display: contents;"]), [data-cp-indent][data-cp-enter] > [style="display: contents;"] > :not([data-cp-turn-steps]), [data-cp-indent][data-cp-enter] [data-cp-turn-steps] > *) { animation: cp-enter 160ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--cp-enter-delay, 0ms) + var(--cp-enter-step, 0ms)) both; }
+${[2, 3, 4, 5, 6].map((n) => `[data-cp-turn-steps] > :nth-child(${n}) { --cp-enter-step: ${(n - 1) * 15}ms; }`).join("\n")}
+[data-cp-turn-steps] > :nth-child(n + 7) { --cp-enter-step: 75ms; }
 :is([data-cp-part="badge-body"], [data-cp-part="group-body"])[data-cp-enter] { animation: cp-enter 140ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-@media (prefers-reduced-motion: reduce) { [data-cp-indent][data-cp-enter] > *, [data-cp-enter] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { [data-cp-indent][data-cp-enter] > *, [data-cp-indent][data-cp-enter] > * > *, [data-cp-turn-steps] > *, [data-cp-enter], ${ROW_ICON}[data-cp-chev] > div { animation: none !important; transition: none !important; } }
 /* Paseo's own tools (tagParts: tool-section) as the plugin's input/output block: a small caps title, then label/value fields in the
    code font, 9/12 padding, sections split by the rule. */
 [data-cp-part="badge-body"] > div { gap: 0 !important; }
