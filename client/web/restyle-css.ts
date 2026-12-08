@@ -123,8 +123,8 @@ ${SURFACE} { background-color: var(--cp-control) !important; }
 :root:is(.light, .pluginLight) ${SURFACE} { background-color: var(--cp-raised) !important; }
 ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]) { border-radius: 16px !important; }
 /* Paseo 0.20's segmented controls in a popup (Usage options): pill options on a track in surface2, which the lifted popup color hid. */
-${IN_SURFACE} [role="button"][aria-selected]:not([data-testid^="model-row-"]) { border-radius: 9999px !important; corner-shape: round; }
-:root:not(.light, .pluginLight) ${IN_SURFACE} :has(> [role="button"][aria-selected]:not([data-testid^="model-row-"])) { background-color: color-mix(in srgb, var(--cp-control), #000 22%) !important; }
+${IN_SURFACE} [role="button"][aria-selected]:not([data-testid^="model-row-"], [data-testid^="command-center-tab-"]) { border-radius: 9999px !important; corner-shape: round; }
+:root:not(.light, .pluginLight) ${IN_SURFACE} :has(> [role="button"][aria-selected]:not([data-testid^="model-row-"], [data-testid^="command-center-tab-"])) { background-color: color-mix(in srgb, var(--cp-control), #000 22%) !important; }
 /* Reset inherited cursor styles throughout the popup; restore pointer only across active rows. */
 ${SURFACE}, ${IN_SURFACE} * { cursor: default !important; }
 ${IN_SURFACE} :is(input, textarea, [contenteditable="true"]) { cursor: text !important; }
@@ -135,6 +135,9 @@ ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a
    Paseo's fill, so no second row lights. The composer's pickers draw their rows themselves (MODEL_SELECTOR_CSS). */
 ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--cp-control), var(--cp-fg) 12%) !important; }
 :root:is(.light, .pluginLight) ${IN_SURFACE} :is(button, [role="button"], [role="menuitem"], [role="option"], a[href]):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--cp-raised), var(--cp-fg) 8%) !important; }
+/* Command Center's keyboard row (tagParts: data-cp-cc-on) lights a softer step up than a hovered row, so it reads on the lifted panel. */
+[data-testid="command-center-panel"] button[data-cp-cc-on]:not(:hover) { background-color: color-mix(in srgb, var(--cp-control), var(--cp-fg) 8%) !important; }
+:root:is(.light, .pluginLight) [data-testid="command-center-panel"] button[data-cp-cc-on]:not(:hover) { background-color: color-mix(in srgb, var(--cp-raised), var(--cp-fg) 6%) !important; }
 /* Paseo focuses a menu's first item on open and lights it like a hovered one: with the pointer on another item, only that one lights
    (a picker's current choice keeps its fill). */
 :root ${IN_SURFACE}:has(:is([role="menuitem"], [data-combobox-option-index] > :is(button, [role="option"])):hover) :is([role="menuitem"], [data-combobox-option-index] > :is(button, [role="option"])):not(:hover):not(:disabled):not([data-cp-picked]) { background-color: transparent !important; }

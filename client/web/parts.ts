@@ -355,6 +355,12 @@ export function tagParts(roots: DomElement[]) {
       el.style.setProperty("--cp-enter-delay", `${Math.min(entering++, 5) * 15}ms`);
     }
   }
+  // Command Center fills its keyboard row with surfaceSelected, derived from surface0: on the panel the restyle lifts, it all but vanishes.
+  // Marked by that fill (Paseo sets no attribute for it) so the CSS can light it a step up.
+  for (const row of within(roots, '[data-testid="command-center-panel"] button:not([data-testid^="command-center-tab-"])')) {
+    row.removeAttribute("data-cp-cc-on"); // first, or the fill read is the mark's own
+    if (getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)") row.setAttribute("data-cp-cc-on", "");
+  }
   // A row's details opened now (its body is new in a row already on screen) fade in; remounted ones show at once.
   for (const body of within(roots, ':is([data-cp-part="badge-body"], [data-cp-part="group-body"])')) if (body.parentElement && !mountedWith(roots, body.parentElement)) body.setAttribute("data-cp-enter", "");
   // Paseo's own tools show their input and output as titled sections of label/value fields ("Details", "Result"); drawn like the
