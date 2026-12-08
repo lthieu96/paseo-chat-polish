@@ -258,7 +258,8 @@ export default function contribute(client: PluginClientContext) {
         },
       }),
       client.addTimelineTransformer({ id: `${KIND}-error`, query: { itemType: "error" }, transform: ({ item }) => one("notice", noticeData(item, currentLanguage())) }),
-      client.addTimelineTransformer({ id: `${KIND}-compaction`, query: { itemType: "compaction" }, transform: ({ item }) => one("notice", noticeData(item, currentLanguage())) }),
+      // Collapse turns keeps only Paseo's own compaction marker outside a folded turn (Paseo 0.20); as a plugin row it would fold with the turn.
+      client.addTimelineTransformer({ id: `${KIND}-compaction`, query: { itemType: "compaction" }, transform: ({ item }) => (readHostAppearance().chatDisplay === "collapseTurns" ? undefined : one("notice", noticeData(item, currentLanguage()))) }),
     ];
     return () => removers.forEach((r) => void r());
   };
