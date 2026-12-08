@@ -11,6 +11,7 @@ export { diagramDoc, drawDiagram, loadMermaidDoc, redrawDiagrams, seriesFrom } f
 export { loadPaseoLightbox, type PaseoLightbox } from "./web/lightbox";
 export { setRailProviders, type RailProvider } from "./web/model-picker";
 export { stylePluginViews } from "./web/plugin-views";
+export { inOpenedTurn } from "./web/parts";
 export { bindPromptKeys, followExpansionAtBottom, jumpToPrompt } from "./web/prompts";
 export { followThemeColors, restyleNative } from "./web/restyle";
 export { tagWindow } from "./web/window";

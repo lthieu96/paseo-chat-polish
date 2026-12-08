@@ -6,6 +6,7 @@ import type { DomElement, KeyEvent, MessageListener, WebDocument } from "./dom";
 import { MERMAID_SOURCE } from "./selectors";
 
 declare const document: WebDocument;
+declare const location: { href: string };
 declare const window: { addEventListener(type: "message", listener: MessageListener): void; removeEventListener(type: "message", listener: MessageListener): void };
 declare const HTMLIFrameElement: { prototype: { setAttribute(name: string, value: string): void } };
 declare function setTimeout(cb: () => void, ms: number): number;
@@ -83,12 +84,24 @@ let bundledMermaidDoc: Promise<string | undefined> | undefined;
 export function loadMermaidDoc(): Promise<string | undefined> {
   if (paseoMermaidDoc) return Promise.resolve(paseoMermaidDoc);
   bundledMermaidDoc ??= (async () => {
-    const doc = await findInAppScripts(mermaidDocIn, "Paseo's mermaid");
+    // Paseo 0.20 moved it into a lazy chunk (html-<hash>.js) whose <script> tag is gone once loaded; the main bundle names its path.
+    const found = await findInAppScripts((text) => mermaidDocIn(text) ?? MERMAID_CHUNK.exec(text)?.[0], "Paseo's mermaid");
+    const doc = found && !found.startsWith("<") ? await mermaidChunkDoc(found) : found;
     if (doc) return (paseoMermaidDoc ||= doc);
     // Look again next time.
     bundledMermaidDoc = undefined;
   })();
   return bundledMermaidDoc;
+}
+
+const MERMAID_CHUNK = /[^"'\s]*\/html-[0-9a-f]{32}\.js/;
+async function mermaidChunkDoc(path: string) {
+  try {
+    const response = await fetch(new URL(path, location.href).href);
+    return response.ok ? mermaidDocIn(await response.text()) : undefined;
+  } catch (error) {
+    console.warn("[chat-polish] Couldn't read Paseo's mermaid chunk", error);
+  }
 }
 
 const JS_ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0", "\n": "", "\r": "", "\r\n": "", "\u2028": "", "\u2029": "" };

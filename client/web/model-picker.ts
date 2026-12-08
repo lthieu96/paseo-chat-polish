@@ -33,7 +33,7 @@ const HEADER = `${MODEL_POP} [data-cp-part="header"]`;
 // Every row of the model list: models, the older-models fold, profiles and Create profile.
 const ROWS = `:is(${MODEL_ROW}, [data-testid^="model-fold-"], [data-testid="model-profiles-empty"], [data-testid^="model-profile-row-"])`;
 // A choice in one of the composer's pickers (models, thinking, mode: the popovers tagged with TAG).
-const PICKER_ROW = `:is([data-combobox-option-index] > button, ${MODEL_ROW})`;
+const PICKER_ROW = `:is([data-combobox-option-index] > :is(button, [role="option"]), ${MODEL_ROW})`;
 const PICKER = `${POP}[${TAG}] ${PICKER_ROW}`;
 
 // The plugin's rail replaces Paseo's, which stays mounted (hidden) so the plugin's rail can drive it. Rows are inset 6px with a 2px gap, as
@@ -97,13 +97,13 @@ ${PICKER}:is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(
 :root:is(.light, .pluginLight) ${PICKER}:is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--cp-raised), var(--cp-fg) 9%) !important; }
 ${THINKING_POP} { border-radius: 12px !important; border-color: var(--cp-rule) !important; }
 ${THINKING_POP}[data-cp-described] { width: 420px !important; }
-${THINKING_POP} button { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; gap: 8px !important; }
-${THINKING_POP} button > div:nth-child(2) > :first-child, ${MODEL_POP} ${MODEL_ROW} > div > div:nth-child(2) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
-${THINKING_POP} button > div:first-child { visibility: hidden !important; }
-${THINKING_POP} button[data-cp-part="checked"] > div:first-child { display: none !important; }
-${THINKING_POP} button > div:nth-child(3) { order: -1; }
-${THINKING_POP} button > div:nth-child(3) svg { stroke: var(--cp-accent) !important; }
-${THINKING_POP} button > div:nth-child(2) { flex: 1 1 auto !important; min-width: 0 !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; }
+${THINKING_POP} :is(button, [role="option"]) { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; gap: 8px !important; }
+${THINKING_POP} :is(button, [role="option"]) > div:nth-child(2) > :first-child, ${MODEL_POP} ${MODEL_ROW} > div > div:nth-child(2) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
+${THINKING_POP} :is(button, [role="option"]) > div:first-child { visibility: hidden !important; }
+${THINKING_POP} :is(button, [role="option"])[data-cp-part="checked"] > div:first-child { display: none !important; }
+${THINKING_POP} :is(button, [role="option"]) > div:nth-child(3) { order: -1; }
+${THINKING_POP} :is(button, [role="option"]) > div:nth-child(3) svg { stroke: var(--cp-accent) !important; }
+${THINKING_POP} :is(button, [role="option"]) > div:nth-child(2) { flex: 1 1 auto !important; min-width: 0 !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; }
 [data-cp-default] { flex-shrink: 0; padding: 0 6px; border: 1px solid var(--cp-rule); border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--cp-muted); }
 [data-cp-desc] { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--cp-muted); }
 [data-cp-hint] { position: absolute; right: 12px; bottom: calc(100% + 8px); padding: 3px 10px; border: 1px solid var(--cp-rule); border-radius: 999px; background: var(--cp-raised); font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--cp-muted); pointer-events: none; }
@@ -317,11 +317,12 @@ const thinkingText = (scope: DomElement) => /\((.+)\)$/.exec(scope.querySelector
 /** Adds what Paseo's thinking list leaves out: the model's default level and, when the provider has them, descriptions. */
 function decorateThinking(pop: DomElement, chip: DomElement) {
   const composer = chip.closest('[data-testid="message-input-root"]') ?? document.documentElement;
-  const labels = Array.from(pop.querySelectorAll("button > div:nth-child(2)"));
+  const labels = Array.from(pop.querySelectorAll(':is(button, [role="option"]) > div:nth-child(2)'));
   const model = findModel(chipText(composer, "combined-model-selector"), labels.length);
   if (!model) return;
   pop.setAttribute(TAG, "thinking");
-  for (const button of Array.from(pop.querySelectorAll("button"))) if (button.children.length > 2) button.setAttribute("data-cp-part", "checked");
+  // Paseo 0.20 draws the levels as options, not buttons.
+  for (const button of Array.from(pop.querySelectorAll('button, [role="option"]'))) if (button.children.length > 2) button.setAttribute("data-cp-part", "checked");
   if (model.thinking.some((t) => t.description)) pop.setAttribute("data-cp-described", "");
   // Paseo lists the model's options in order; a search filter (over six options) breaks that, so match by name then.
   const inOrder = labels.length === model.thinking.length;

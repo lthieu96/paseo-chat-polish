@@ -12,7 +12,7 @@ import { decoratePopovers, MODEL_SELECTOR_CSS, noteClick, noteThinkingFallback }
 import { runningRemoved, tagParts } from "./parts";
 import { NATIVE_CSS } from "./restyle-css";
 import { markBlocks, RICH_TEXT_CSS } from "./rich-text";
-import { tagWindow, WINDOW_CSS } from "./window";
+import { realignWindowButtons, tagWindow, WINDOW_CSS } from "./window";
 import { SOURCE_VIEW_CSS, tagSourceView } from "./source-view";
 
 declare const document: WebDocument;
@@ -72,6 +72,8 @@ export function followThemeColors() {
     if (!c.foreground || key === last) return;
     last = key;
     setNativeColors(c);
+    // Paseo sends the window buttons' offset again on a theme change (after this render): send the floating one after it.
+    setTimeout(realignWindowButtons, 250);
   };
   sync();
   const observer = new MutationObserver(sync);
