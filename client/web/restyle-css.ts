@@ -194,7 +194,9 @@ ${MENU_PICKER} > div:first-child > div { padding: 4px 12px !important; }
 ${MENU_PICKER} > div:first-child input { padding-top: 6px !important; padding-bottom: 6px !important; font-size: 13px !important; }
 ${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]) { min-height: 28px !important; margin: 0 4px !important; padding: 0 8px !important; }
 /* Picker rows sit 4px inside a 12px card with a 1px border: 12 - 1 - 4 = 7px keeps their corners concentric with the card's. */
-[data-testid="combobox-desktop-container"]:not([${TAG}="models"]) :is(button, [role="option"]) { border-radius: 7px !important; }
+[data-testid="combobox-desktop-container"]:not([${TAG}="models"]) button { border-radius: 7px !important; }
+/* Paseo 0.20 options: where squircles draw, IN_SURFACE's 16px (20px card - 4px inset) wins, as for 0.19's option rows. */
+@supports not (corner-shape: squircle) { [data-testid="combobox-desktop-container"]:not([${TAG}="models"]) [role="option"] { border-radius: 7px !important; } }
 :is(:is(${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]), [data-cp-part="menu"] [role="menuitem"]) > div:nth-child(2), [data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2)) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
 
 /* The sidebar's host picker draws its own rows (a combobox with children, not options): the menus' 28px rows, 13px/500 labels, 4px insets. */
