@@ -282,6 +282,8 @@ ${PERMISSION} > div:first-child, [data-testid="question-form-current-question"] 
 ${QUESTION} [role="radio"] > div > div:nth-child(2) > :first-child .enrm-text > p { color: var(--cp-fg) !important; }
 [data-testid="question-form-option-description"] .enrm-text > p { font-size: 12px !important; line-height: 18px !important; }
 [data-cp-part="permission-body"] > div > div:first-child { background-color: var(--cp-sunken) !important; border: 1px solid var(--cp-rule) !important; border-radius: 8px !important; overflow: hidden !important; }
+/* Paseo 0.20 pads code 12px more at the bottom (room for a scrollbar), which reads as a lopsided box in the card. */
+[data-cp-part="permission-body"] div:has(> * > * > [data-pmono]) { padding-bottom: 0 !important; }
 [data-testid="permission-request-question"] { font-size: 12px !important; margin: 0 !important; }
 ${PERMISSION} > div:last-child, ${QUESTION} > div:last-child, ${PLAN} > div:last-child > div:last-child { justify-content: flex-end !important; }
 /* Pressed buttons give a little (a transform, so nothing reflows). */
