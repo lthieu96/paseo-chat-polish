@@ -19,8 +19,16 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   ['[data-testid="sidebar-footer"]', (el) => clipAt(el, 3), "left-clip"],
   ['[data-testid="sidebar-footer"]', (el) => clipAt(el, 4), "left-clip"],
   ['[data-testid="sidebar-footer"]', (el) => (clipAt(el, 3) ? up(el, 5) : null), "left-col"],
-  // The block of New workspace, History, Search… with the rule under it.
-  ['[data-testid="sidebar-global-new-workspace"]', (el) => el.parentElement?.parentElement?.parentElement, "nav"],
+  // The block of New workspace, History, Search… with the rule under it (Paseo 0.20 draws them as labelled rows).
+  ['[data-testid="sidebar-global-new-workspace"]', (el) => (el.textContent?.trim() ? el.parentElement?.parentElement?.parentElement : null), "nav"],
+  // Paseo 0.21 moves Search and New workspace into the sidebar's top bar as icon buttons, on the window buttons' line.
+  // A copy of the plugin from before 0.21.2 tagged the top bar as the nav block; its rule stayed under the buttons until a reload.
+  ['[data-testid="sidebar-global-new-workspace"]', (el) => {
+    if (el.textContent?.trim()) return null;
+    const stale = up(el, 3);
+    if (stale?.getAttribute(WIN) === "nav") stale.removeAttribute(WIN);
+    return el.parentElement;
+  }, "topbar"],
   ['[data-testid="sidebar-display-preferences-menu"]', (el) => el.parentElement?.parentElement?.parentElement?.firstElementChild, "ws-label"],
   // A workspace row's title. The display preferences menu's "title source" options share the prefix.
   ['[data-testid^="sidebar-workspace-title-"]:not([data-testid^="sidebar-workspace-title-source"])', (el) => el, "ws-title"],
@@ -314,8 +322,11 @@ ${FLOAT} [data-testid="workspace-explorer-sidebar"] { padding-left: 8px !importa
 /* The desktop titlebar slot of the Explorer toggle is anchored to the window (top 0, right 4px), so floating's inset leaves it above and
    beside the header it belongs to: move it by the panel's inset plus border (8 + 1) to sit where it does in the flat layout. */
 ${FLOAT} [${WIN}="titlebar"] { margin-top: 9px; margin-right: 9px; }
-/* The sidebar toggle beside the macOS window buttons follows them down to the header's line (alignWindowButtons). */
-${FLOAT} ${SIDEBAR_TOGGLE} { transform: translateY(var(--cp-w-btn-shift, 0px)); }
+/* The sidebar toggle beside the macOS window buttons follows them down to the header's line (alignWindowButtons), and so do the
+   sidebar's top bar buttons that share their line. */
+${FLOAT} :is(${SIDEBAR_TOGGLE}, [${WIN}="topbar"]) { transform: translateY(var(--cp-w-btn-shift, 0px)); }
+/* Paseo 0.21's rows under that top bar (plugin items, then the rest of the sidebar) move down as far, keeping Paseo's gap below it. */
+${FLOAT} [data-testid="sidebar-nav-scroll"] { margin-top: var(--cp-w-btn-shift, 0px); }
 
 /* Resize handles keep their place and hit area (Paseo's spans the edge, or the gap when floating); a 2px accent line shows only on
    hover or while dragging. The Explorer's is Paseo's own highlight (3px, on hover and drag), thinned and moved into the gap. */
