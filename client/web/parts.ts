@@ -140,6 +140,8 @@ function watchSlash(card: DomElement) {
     if (card.hasAttribute("data-cp-glide")) return;
     const from = shown;
     shown = boxHeight(card);
+    // Chat Polish's @ rows set this card's height (composer-mentions); a glide there resized it inside this callback (#89).
+    if (card.hasAttribute("data-cp-mention-host")) return;
     if (Math.abs(shown - from) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     card.style.setProperty("height", `${from}px`, "important");
     boxHeight(card);

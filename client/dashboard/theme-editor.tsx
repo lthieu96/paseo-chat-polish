@@ -4,7 +4,7 @@ import { TextInput } from "@getpaseo/plugin/client/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { MessageKey } from "../../shared/i18n";
-import { contrast, isHex, PRESETS, TOKENS, type ThemeDraft, type Token } from "../../shared/theme";
+import { bubbleColor, contrast, isHex, PRESETS, TOKENS, type ThemeDraft, type Token } from "../../shared/theme";
 import { PLAIN_SYNTAX, SYNTAX_THEMES } from "../highlight";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
@@ -297,15 +297,17 @@ export function Editor({ theme, draft, shown, view, appId, saved, typo, setDraft
   const t = useT();
   const locked = !!view;
   // Hex text being typed; only valid values reach the draft.
-  const [typing, setTyping] = useState<Partial<Record<Token | "sidebar", string>>>({});
+  const [typing, setTyping] = useState<Partial<Record<Token | "sidebar" | "bubble", string>>>({});
   const [token, setToken] = useState<Token>("raised");
-  useEffect(() => setTyping({}), [draft.colors, draft.sidebar]);
-  const presetOf = (d: ThemeDraft) => PRESETS.find((p) => sameColors(p.colors, d.colors) && (p.sidebar ?? "") === d.sidebar && p.syntax === d.syntax)?.id;
+  useEffect(() => setTyping({}), [draft.colors, draft.sidebar, draft.bubble]);
+  const presetOf = (d: ThemeDraft) => PRESETS.find((p) => sameColors(p.colors, d.colors) && (p.sidebar ?? "") === d.sidebar && (p.bubble ?? "") === d.bubble && p.syntax === d.syntax)?.id;
   const selected = locked ? undefined : presetOf(draft);
   const inUse = appId === "plugin" && saved ? presetOf(saved) : undefined;
   const tokenText = typing[token] ?? draft.colors[token];
   const sidebarText = typing.sidebar ?? draft.sidebar;
   const sidebarBad = !!typing.sidebar && !isHex(normalize(typing.sidebar));
+  const bubbleText = typing.bubble ?? draft.bubble;
+  const bubbleBad = !!typing.bubble && !isHex(normalize(typing.bubble));
   const sub = (title: string, hint: string) => (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
       <Text style={[s.verb, { fontSize: 13 }]}>{title}</Text>
@@ -346,7 +348,7 @@ export function Editor({ theme, draft, shown, view, appId, saved, typo, setDraft
                   active={p.id === inUse}
                   onPress={() => {
                     setView(undefined);
-                    setDraft({ name: p.name, appearance: p.appearance, colors: { ...p.colors }, sidebar: p.sidebar ?? "", syntax: p.syntax });
+                    setDraft({ name: p.name, appearance: p.appearance, colors: { ...p.colors }, sidebar: p.sidebar ?? "", bubble: p.bubble ?? "", syntax: p.syntax });
                   }}
                 />
               )),
@@ -414,6 +416,28 @@ export function Editor({ theme, draft, shown, view, appId, saved, typo, setDraft
           }}
         />
       )}
+
+      <View style={{ gap: 10 }}>
+        <SectionHead theme={theme} title={t("themeEditor.section.bubble")} hint={t("themeEditor.bubbleHint")} />
+        <ColorRow
+          theme={theme}
+          name="bubble"
+          hint={t("themeEditor.bubbleEmpty")}
+          color={bubbleColor(shown)}
+          text={bubbleText}
+          bad={bubbleBad}
+          onText={
+            locked
+              ? undefined
+              : (v) => {
+                  const t = v.trim();
+                  const next = !t ? "" : normalize(t);
+                  setTyping({ ...typing, bubble: v });
+                  if (next === "" || isHex(next)) setDraft({ ...draft, bubble: next.toLowerCase() });
+                }
+          }
+        />
+      </View>
 
       {canSetAppTheme ? (
         <View style={{ gap: 10 }}>
