@@ -653,3 +653,18 @@ test("steps: an html_render page stands alone, but a call the tool rejected is a
   assert.equal(stepKey(html("rejected", "completed", true)), "t:rejected");
   assert.equal(stepKey(html("failed", "failed")), "t:failed");
 });
+
+test("your messages' fill: Paseo's derived surface3 unless the theme sets bubble, which is sent as surface3", async () => {
+  const { bubbleColor, deriveBubble, themeSchema, toContribution } = await import("../shared/theme.ts");
+  // Values Paseo 0.20.3-0.21.2 renders (#90's Eva measurement; Paseo Light's own surface3 is #e4e4e7, derived lands a hair off).
+  assert.equal(deriveBubble("#1d1f24", "#a8b1bf", "dark"), "#44484f");
+  assert.equal(deriveBubble("#ffffff", "#1a1a1e", "light"), "#e4e4e4");
+  const saved = themeSchema.parse({});
+  assert.equal(saved.bubble, "");
+  assert.equal(toContribution(saved).colors.surface3, undefined);
+  assert.equal(bubbleColor(saved), deriveBubble(saved.colors.background, saved.colors.foreground, saved.appearance));
+  const set = { ...saved, bubble: "#383f4c" };
+  assert.equal(toContribution(set).colors.surface3, "#383f4c");
+  assert.equal(bubbleColor(set), "#383f4c");
+  assert.throws(() => themeSchema.parse({ bubble: "red" }));
+});

@@ -3,7 +3,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { onAccent, type ThemeDraft } from "../../shared/theme";
+import { bubbleColor, onAccent, type ThemeDraft } from "../../shared/theme";
 import type { Prefs } from "../../shared/timeline";
 import { useLanguage, useT } from "../i18n";
 import { Icon } from "../icons";
@@ -47,7 +47,7 @@ export function HtmlPreview({ theme, draft, layout }: { theme: PluginTheme; draf
 }
 
 /** The user bubble as Paseo draws it; the clamp is shortened to three lines to fit the mock. */
-function PreviewBubble({ theme, clamp }: { theme: PluginTheme; clamp: boolean }) {
+function PreviewBubble({ theme, fill, clamp }: { theme: PluginTheme; fill: string; clamp: boolean }) {
   const s = useStyles(theme);
   const c = theme.colors;
   const t = useT();
@@ -61,7 +61,7 @@ function PreviewBubble({ theme, clamp }: { theme: PluginTheme; clamp: boolean })
         onPress={() => setOpen(!open)}
         accessibilityRole={clamp ? "button" : undefined}
         accessibilityState={clamp ? { expanded: open } : undefined}
-        style={{ maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderRadius: 16, backgroundColor: c.border }}
+        style={{ maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderRadius: 16, backgroundColor: fill }}
       >
         <Text style={[s.prose, { color: c.foreground }]} numberOfLines={clamped ? 3 : undefined}>
           {LONG_MESSAGE}
@@ -73,7 +73,7 @@ function PreviewBubble({ theme, clamp }: { theme: PluginTheme; clamp: boolean })
 }
 
 /** A follow-up prompt with code: drawn as code with "Format code" on (web/user-markdown.ts does it in the chat), raw backticks off. */
-function PreviewCodeBubble({ theme, on }: { theme: PluginTheme; on: boolean }) {
+function PreviewCodeBubble({ theme, fill, on }: { theme: PluginTheme; fill: string; on: boolean }) {
   const s = useStyles(theme);
   const c = theme.colors;
   const well = alpha(c.foreground, 0.08);
@@ -82,7 +82,7 @@ function PreviewCodeBubble({ theme, on }: { theme: PluginTheme; on: boolean }) {
   const inline = (code: string) => (on ? <Text {...PMONO} style={[s.mono, { fontSize: chip, color: c.foreground, backgroundColor: well, borderRadius: 5, paddingHorizontal: 4 }]}>{code}</Text> : `\`${code}\``);
   return (
     <View style={{ alignItems: "flex-end", paddingTop: 4, paddingBottom: 8 }}>
-      <View {...SQUIRCLE_CARD} style={{ maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 10, gap: 8, borderRadius: 16, backgroundColor: c.border }}>
+      <View {...SQUIRCLE_CARD} style={{ maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 10, gap: 8, borderRadius: 16, backgroundColor: fill }}>
         <Text style={[s.prose, { color: c.foreground }]}>
           {"Billing still fails after "}
           {inline("requireAuth")}
@@ -261,7 +261,7 @@ export function Preview({ theme, draft, prefs, layout, theming }: { theme: Plugi
                 </PrefsOverride.Provider>
               ) : (
                 <MockChat theme={pt} layout={layout} viewport={viewport}>
-                  <PreviewBubble theme={pt} clamp={prefs.userMessages === "clamp"} />
+                  <PreviewBubble theme={pt} fill={bubbleColor(draft)} clamp={prefs.userMessages === "clamp"} />
                   {prefs.merge === "on" ? (
                     <MergedSteps
                       key={`steps-${remount}`}
@@ -289,7 +289,7 @@ export function Preview({ theme, draft, prefs, layout, theming }: { theme: Plugi
                     </InlineCode>
                     <Text style={[ps.prose, { color: pc.foreground }]}>and all 24 tests pass.</Text>
                   </View>
-                  <PreviewCodeBubble theme={pt} on={prefs.userMarkdown === "on"} />
+                  <PreviewCodeBubble theme={pt} fill={bubbleColor(draft)} on={prefs.userMarkdown === "on"} />
                   <PreviewWorking theme={pt} />
                   {prefs.images === "native" ? (
                     <Image source={{ uri: PREVIEW_IMAGE }} style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: 8 }} resizeMode="cover" />

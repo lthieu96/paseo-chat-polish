@@ -8,6 +8,8 @@ export interface Preset {
   colors: Record<Token, string>;
   /** Desktop sidebar color the plugin paints itself; Paseo's dark themes reuse the background. */
   sidebar?: string;
+  /** Fill of your own messages (Paseo's surface3); unset leaves Paseo's derivation. */
+  bubble?: string;
   /** Highlight theme that suits the palette. */
   syntax: string;
 }
@@ -79,7 +81,7 @@ export const PRESETS: Preset[] = [
       foreground: "#1d1d1f",
       raised: "#f5f5f7",
       control: "#ececf0",
-      border: "#e5e5ea", // systemGray5: Paseo fills your messages with the border color, and #d2d2d7 read heavy there
+      border: "#e5e5ea", // systemGray5; #d2d2d7 read heavy
       accent: "#0071e3",
       mutedForeground: "#6e6e73",
       ring: "#a1a1a6",
@@ -168,6 +170,8 @@ export const themeSchema = z.object({
   colors: z.object(Object.fromEntries(TOKENS.map((t) => [t, hex])) as Record<Token, typeof hex>).default(mariana.colors),
   /** Empty: leave Paseo's sidebar alone. */
   sidebar: hex.or(z.literal("")).default(mariana.sidebar ?? ""),
+  /** Fill of your own messages, sent as Paseo's surface3 (also its chips and secondary buttons). Empty: Paseo derives it. */
+  bubble: hex.or(z.literal("")).default(""),
   /** Highlight theme for code the plugin draws (commands, diffs, JSON); "plain" turns it off. */
   syntax: z.string().default("one-dark-darker-mariana"),
 });
@@ -184,7 +188,16 @@ export const THEME_ID = "chat-polish";
 export const THEME_CATALOG_ID = `paseo-chat-polish/theme/${THEME_ID}`;
 
 // Paseo 0.16 takes `sidebar` as a theme color and derives the sidebar's hover and selected rows from it; empty leaves Paseo's own.
-export const toContribution = (t: ThemeDraft): PluginThemeContribution => ({ id: THEME_ID, name: t.name, appearance: t.appearance, colors: { ...t.colors, ...(t.sidebar ? { sidebar: t.sidebar } : {}) } });
+// Paseo fills your messages with surface3, which it derives from background and foreground unless the theme sends one.
+export const toContribution = (t: ThemeDraft): PluginThemeContribution => ({
+  id: THEME_ID,
+  name: t.name,
+  appearance: t.appearance,
+  colors: { ...t.colors, ...(t.sidebar ? { sidebar: t.sidebar } : {}), ...(t.bubble ? { surface3: t.bubble } : {}) },
+});
+
+/** The fill Paseo gives your messages: the theme's bubble, else Paseo's own derivation of surface3. */
+export const bubbleColor = (t: Pick<ThemeDraft, "appearance" | "bubble" | "colors">) => t.bubble || deriveBubble(t.colors.background, t.colors.foreground, t.appearance);
 
 export const isHex = (v: string) => hex.safeParse(v).success;
 
@@ -195,15 +208,37 @@ export const isHex = (v: string) => hex.safeParse(v).success;
 export const onAccent = (accent: string, onPage: string, text: string) =>
   [text, "#ffffff"].reduce((best, c) => (contrast(c, accent) > contrast(best, accent) ? c : best), onPage);
 
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const channels = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const luminance = (h: string) => {
+  const [r, g, b] = channels(h).map(toLinear);
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+
 /** WCAG contrast ratio between two #rrggbb colors. */
 export function contrast(a: string, b: string) {
-  const lum = (h: string) => {
-    const [r, g, bl] = [1, 3, 5].map((i) => {
-      const c = parseInt(h.slice(i, i + 2), 16) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/**
+ * Paseo's surface3 for a plugin theme (`deriveNeutralFills`, Paseo 0.20-0.21): the background stepped toward the text, in linear light,
+ * until they read 1.8:1 (dark) or 1.27:1 (light), capped so text keeps 3.05:1 on it but never under 1.25:1.
+ */
+export function deriveBubble(background: string, foreground: string, appearance: "light" | "dark") {
+  const ratio = Math.max(1.25, Math.min(appearance === "dark" ? 1.8 : 1.27, contrast(background, foreground) / 3.05));
+  const from = luminance(background);
+  const goal = luminance(foreground);
+  if (from === goal) return background;
+  const target = goal > from ? ratio * (from + 0.05) - 0.05 : (from + 0.05) / ratio - 0.05;
+  const amount = Math.min(1, Math.max(0, (target - from) / (goal - from)));
+  const fg = channels(foreground).map(toLinear);
+  return `#${channels(background)
+    .map(toLinear)
+    .map((c, i) => {
+      const l = c + (fg[i]! - c) * amount;
+      const srgb = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
+      return Math.min(255, Math.max(0, Math.round(srgb * 255))).toString(16).padStart(2, "0");
+    })
+    .join("")}`;
 }

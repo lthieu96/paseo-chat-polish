@@ -16,7 +16,7 @@ declare function setTimeout(cb: () => void, ms: number): number;
 declare function clearTimeout(id: number): void;
 declare const innerHeight: number;
 declare function getComputedStyle(el: DomElement): { fontFamily: string };
-declare const MutationObserver: new (cb: () => void) => { observe(target: unknown, options: { childList: boolean; subtree: boolean }): void; disconnect(): void };
+declare const MutationObserver: new (cb: (records: Array<{ target: unknown }>) => void) => { observe(target: unknown, options: { childList: boolean; subtree: boolean }): void; disconnect(): void };
 declare const ResizeObserver: new (cb: () => void) => { observe(target: unknown): void; disconnect(): void };
 
 type El = DomElement & { prepend(el: DomElement): void; scrollIntoView(options: { block: "nearest" }): void };
@@ -49,7 +49,8 @@ const composerOf = (el: DomElement | null | undefined) => {
 };
 // Paseo's @ list: its card holds the file rows, each a Pressable with an aria-label. Its list is inverted, so the DOM has the best match first.
 const CARD = `${SLASH} > div`;
-const PASEO_ROW = "[aria-label]";
+// Paseo's own rows only, never ours: the section sits in the same card.
+const PASEO_ROW = ":scope > :not([data-cp-mention-group]) [aria-label]";
 const PASEO_LOADING = '[data-testid="composer-autocomplete-loading"]';
 // Paseo fetches up to 50 files; with our agents and models that's a list to scroll.
 const SHOWN = 60;
@@ -248,8 +249,10 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
   };
   // Paseo opens, refills and closes its card on its own schedule; follow it while an @ token is open. Observer callbacks run before
   // the browser paints, so Paseo's own list never shows for a frame.
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((records: Array<{ target: unknown }>) => {
     if (token === undefined && dismissed === undefined) return;
+    // Our own redraws aren't news: following them could feed the list back into itself (#89).
+    if (records.every((r) => !!(r.target as DomElement).closest?.("[data-cp-mention-group], [data-cp-mention]"))) return;
     if (dismissed !== undefined) markDismissed();
     else mount();
     guardEscape();
@@ -285,7 +288,7 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
     if (!row || !token || !composer) return hide();
     if (row.kind === "file") {
       // Paseo inserts its own file mention; its row may have re-rendered since.
-      const el = row.el.isConnected ? row.el : host?.querySelector(`[aria-label="${row.label.replace(/["\\]/g, "\\$&")}"]`);
+      const el = row.el.isConnected ? row.el : host?.querySelector(`:scope > :not([data-cp-mention-group]) [aria-label="${row.label.replace(/["\\]/g, "\\$&")}"]`);
       el?.click();
     } else callbacks.pick({ sourceId: row.kind, item: row.item, composer, start: token.start, end: token.end });
     hide();
