@@ -351,6 +351,7 @@ ${CTX_HEAD} > [data-cp-pct] { font-size: 0 !important; }
 ${CTX_HEAD} > [data-cp-pct]::before { content: attr(data-cp-pct) "%"; margin-right: 6px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cp-fg); }
 ${CTX_HEAD} > [data-cp-pct]::after { content: "used"; font-size: 12px; color: var(--cp-muted); }
 :root[data-cp-lang="zh"] ${CTX_HEAD} > [data-cp-pct]::after { content: "已用"; }
+:root[data-cp-lang="ko"] ${CTX_HEAD} > [data-cp-pct]::after { content: "사용됨"; }
 ${CTX_HEAD} > :nth-child(3) { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12px !important; font-variant-numeric: tabular-nums; color: var(--cp-muted) !important; }
 ${CTX_HEAD}[data-cp-level]::after { content: ""; grid-column: 1 / -1; grid-row: 3; height: 4px; margin-top: 2px; border-radius: 999px; background: linear-gradient(to right, var(--cp-accent) var(--cp-pct), var(--cp-track) 0); }
 ${CTX_HEAD}[data-cp-level="high"]::after { background: linear-gradient(to right, var(--cp-warn) var(--cp-pct), var(--cp-track) 0); }

@@ -7,8 +7,13 @@ type LocaleSource = { readonly locale: string; subscribe?(listener: () => void):
 let source: LocaleSource | undefined;
 const listeners = new Set<() => void>();
 
-/** The plugin's language for a Paseo locale: Chinese for any zh-*, English for everything else. */
-export const languageFor = (locale: string | undefined): Language => (locale?.toLowerCase().startsWith("zh") ? "zh" : "en");
+/** The plugin's language for a Paseo locale: Chinese for any zh-*, Korean for any ko-*, English for everything else. */
+export function languageFor(locale: string | undefined): Language {
+  const tag = locale?.toLowerCase();
+  if (tag?.startsWith("zh")) return "zh";
+  if (tag?.startsWith("ko")) return "ko";
+  return "en";
+}
 
 /** Follows Paseo's own language (Settings → General → Language). Paseo before plugin i18n has no source and stays English. */
 export function followLocale(next: LocaleSource | undefined, onChange: () => void) {
