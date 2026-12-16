@@ -21,6 +21,8 @@ const CLAMP_CSS = `
 [${CLAMP}="open"]::after { content: "Show less"; }
 :root[data-cp-lang="zh"] [${CLAMP}]::after { content: "显示完整消息"; }
 :root[data-cp-lang="zh"] [${CLAMP}="open"]::after { content: "收起"; }
+:root[data-cp-lang="ko"] [${CLAMP}]::after { content: "메시지 전체 보기"; }
+:root[data-cp-lang="ko"] [${CLAMP}="open"]::after { content: "접기"; }
 `;
 
 /**

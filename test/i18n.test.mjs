@@ -7,11 +7,13 @@ import { translate, translator } from "../shared/i18n.ts";
 
 const tool = (detail, extra = {}) => ({ type: "tool_call", callId: "1", name: "Bash", status: "completed", error: null, detail, ...extra });
 
-test("messages translate with placeholders in both languages", () => {
+test("messages translate with placeholders in every language", () => {
   assert.equal(translate("en", "prefs.status.failed", { error: "disk full" }), "Save failed: disk full");
   assert.equal(translate("zh", "prefs.status.failed", { error: "磁盘已满" }), "保存失败：磁盘已满");
   assert.equal(translate("en", "theme.copySuffix", { name: "Mariana" }), "Mariana copy");
   assert.equal(translate("zh", "theme.copySuffix", { name: "Mariana" }), "Mariana 副本");
+  assert.equal(translate("ko", "prefs.status.failed", { error: "디스크 가득 참" }), "저장 실패: 디스크 가득 참");
+  assert.equal(translate("ko", "theme.copySuffix", { name: "Mariana" }), "Mariana 복사본");
   // A bound translator words many strings in one language.
   const zh = translator("zh");
   assert.equal(zh("chat.tasks"), "任务");
@@ -23,11 +25,15 @@ test("counts follow each language's grammar", () => {
   assert.equal(translate("en", "summary.commands", { n: 3 }), "ran 3 commands");
   assert.equal(translate("zh", "summary.commands", { n: 3 }), "运行 3 条命令");
   assert.equal(translate("zh", "web.modelCount", { n: 2 }), "2 个模型");
+  assert.equal(translate("ko", "summary.commands", { n: 3 }), "명령 3개 실행");
+  assert.equal(translate("ko", "web.modelCount", { n: 2 }), "모델 2개");
 });
 
-test("the language follows Paseo's: Chinese for any zh locale, English otherwise and before plugin i18n", () => {
+test("the language follows Paseo's: Chinese for any zh locale, Korean for any ko locale, English otherwise and before plugin i18n", () => {
   assert.equal(languageFor("zh-CN"), "zh");
   assert.equal(languageFor("zh-Hant-TW"), "zh");
+  assert.equal(languageFor("ko"), "ko");
+  assert.equal(languageFor("ko-KR"), "ko");
   assert.equal(languageFor("ja"), "en");
   assert.equal(languageFor(undefined), "en");
   // Paseo's locale source notifies on change; the language is read live from it.
@@ -52,4 +58,7 @@ test("tool rows and merged summaries follow the language", () => {
   const items = [{ type: "reasoning", text: "thinking" }, tool({ type: "shell", command: "ls" })];
   assert.equal(stepSummary(items, undefined, "en"), "Thought 1 time and ran 1 command");
   assert.equal(stepSummary(items, undefined, "zh"), "思考 1 次和运行 1 条命令");
+  assert.equal(toolData(tool({ type: "shell", command: "npm test" }), "ko").verb, "실행");
+  assert.equal(toolData(tool({ type: "shell", command: "npm test" }, { status: "running" }), "ko").verb, "실행 중");
+  assert.equal(stepSummary(items, undefined, "ko"), "생각 1회, 명령 1개 실행");
 });
