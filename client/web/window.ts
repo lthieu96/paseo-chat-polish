@@ -119,7 +119,8 @@ type DesktopWindow = { updateChrome?(update: { trafficLightOffsetY?: number }): 
 const desktopWindow = () => (globalThis as { paseoDesktop?: { window?: { getCurrentWindow?(): DesktopWindow } } }).paseoDesktop?.window?.getCurrentWindow?.();
 
 function alignWindowButtons(on: boolean) {
-  const header = on ? document.querySelector(`[${WIN}="header"]`) : null;
+  // Screens left behind in the navigation stack keep their tagged header, laid out at 0×0: measure the one on screen.
+  const header = on ? Array.from(document.querySelectorAll(`[${WIN}="header"]`)).find((h) => h.getBoundingClientRect().height) : null;
   const toggle = on ? document.querySelector(SIDEBAR_TOGGLE) : null;
   let shift = 0;
   if (header && toggle) {
@@ -143,8 +144,9 @@ export const realignWindowButtons = () => void (buttonShift && sendButtonOffset(
 function tagChrome(roots: DomElement[], style: string) {
   // Reads: the header row, the shell layers behind a new panel (floating only), the rows that take the right inset.
   const writes: Array<() => void> = [];
-  // The main area: the header's wrapper and the panes under it, on a workspace and in Settings (both draw composer-dock-header).
-  for (const header of within(roots, '[data-testid="composer-dock-header"]')) {
+  // The main area: the header's wrapper and the panes under it, on a workspace and in Settings (both draw composer-dock-header), and on
+  // New workspace (the same header under its own testID).
+  for (const header of within(roots, '[data-testid="composer-dock-header"], [data-testid="new-workspace-header"]')) {
     // The header row is the first descendant with a bottom rule; found by style since its contents differ (no menu button in the desktop app).
     // Paseo 0.20 puts Electron's absolute drag overlay and resizer before the row, so the walk skips absolute children.
     for (let el = inFlowChild(header); el && el.getAttribute(WIN) !== "header"; el = inFlowChild(el))
