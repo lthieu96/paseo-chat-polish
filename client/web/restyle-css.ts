@@ -1,6 +1,6 @@
 // The Chat Polish design for what Paseo draws itself: chat chrome, composer, cards, popovers, tool rows and markdown.
 import { icon } from "./icons";
-import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, LANG, LIMIT, MD, MERMAID_SOURCE, MSG, DOC_MD, PERMISSION, PLAN, QUESTION, ROW, ROW_HEAD, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, LISTBOX, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
+import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, LANG, LIMIT, MD, MERMAID_SOURCE, MSG, DOC_MD, PERMISSION, PLAN, POP, QUESTION, ROW, ROW_HEAD, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, LISTBOX, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
 
 // Values come from CSS variables set by setNativeColors (restyle.ts), so a theme switch restyles without re-tagging.
 
@@ -197,12 +197,16 @@ ${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]) { min-height: 28p
 [data-testid="combobox-desktop-container"]:not([${TAG}="models"]) button { border-radius: 7px !important; }
 /* Paseo 0.20 options: where squircles draw, IN_SURFACE's 16px (20px card - 4px inset) wins, as for 0.19's option rows. */
 @supports not (corner-shape: squircle) { [data-testid="combobox-desktop-container"]:not([${TAG}="models"]) [role="option"] { border-radius: 7px !important; } }
-:is(:is(${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]), [data-cp-part="menu"] [role="menuitem"]) > div:nth-child(2), [data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2)) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
+/* An item's label: the first line of its text, which comes after its icon or, without one, first. Command Center nests some a level deeper. */
+:is(:is(${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]), [data-cp-part="menu"] [role="menuitem"]) > div:nth-child(-n+2), [data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2)) > :first-child,
+[data-testid="command-center-panel"] button > div > div:first-child > div:nth-child(2) > :first-child > [dir]:first-child { font-size: 13px !important; font-weight: 500 !important; }
+/* The current value at the end of an item that opens a submenu. */
+[data-cp-part="menu"] [role="menuitem"] > div:nth-child(2) > :first-child > [dir] { font-size: 13px !important; }
 
 /* The sidebar's host picker draws its own rows (a combobox with children, not options): the menus' 28px rows, 13px/500 labels, 4px insets. */
 [data-testid="combobox-desktop-container"]:not([${TAG}]):has([data-testid="sidebar-host-add"]) > div:first-child > div { padding: 4px 0 !important; }
 :is([data-testid^="sidebar-host-row-"], [data-testid="sidebar-host-add"]) { min-height: 28px !important; padding: 4px 8px !important; margin: 0 4px !important; }
-:is([data-testid^="sidebar-host-row-"], [data-testid="sidebar-host-add"]) > div:nth-child(2) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
+:is([data-testid^="sidebar-host-row-"] > div:nth-child(2) > :first-child > [dir], [data-testid="sidebar-host-add"] > [dir]) { font-size: 13px !important; font-weight: 500 !important; }
 
 
 /* Paseo 0.18.2 lights the composer's frame a bright grey (surface4) on hover and focus; it steps from the outline to the border color instead. */
@@ -213,10 +217,19 @@ ${MENU_PICKER} > div:nth-child(2) :is(button, [role="option"]) { min-height: 28p
 [data-cp-part="composer"] { border-radius: 12px !important; padding: 14px 10px 10px 16px !important; gap: 20px !important; }
 @supports (corner-shape: squircle) { [data-cp-part="composer"] { border-radius: 28px !important; corner-shape: squircle; } }
 /* The composer's attachments (images, issues and PRs, files) take a softer corner than Paseo's 6px, in step with the composer's. */
-:is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"]) { border-radius: 10px !important; border-color: var(--cp-rule) !important; }
+:is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"], [data-testid="attachment-summary"]) { border-radius: 10px !important; border-color: var(--cp-rule) !important; }
 [data-testid^="composer-"][data-testid$="-attachment-pill"]:hover { border-color: var(--colors-border) !important; }
-@supports (corner-shape: squircle) { :is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"]) { border-radius: 20px !important; corner-shape: squircle; } }
-/* Each pill's remove button (the button right after it) sits on its top-right corner, smaller, instead of over the top-left one. */
+@supports (corner-shape: squircle) { :is([data-testid^="composer-"][data-testid$="-attachment-pill"], [data-testid="composer-pending-file-attachment"], [data-testid="attachment-summary"]) { border-radius: 20px !important; corner-shape: squircle; } }
+/* Paseo 0.22's chips light their halves when pressed; keep that inside the rounder corners. */
+[data-testid="attachment-line"] [data-testid$="-attachment-pill"] { overflow: hidden !important; }
+/* The list its summary opens: two-line rows like the menus' items (13px/500 labels, 4px insets, no rules), no wider than it needs. */
+${POP}:has([data-testid="attachment-list"]) { min-width: 0 !important; max-width: 400px !important; }
+${MENU_PICKER}:has([data-testid="attachment-list"]) > div:first-child > div { padding: 4px 0 !important; }
+[data-testid="attachment-list"] > div { min-height: 0 !important; margin: 0 4px !important; border-top-width: 0 !important; }
+[data-testid="attachment-list"] > div > [role="button"]:first-child { min-height: 44px !important; padding: 4px 8px !important; gap: 10px !important; }
+[data-testid="attachment-list"] > div > [role="button"]:first-child > div:nth-child(2) > :first-child { font-size: 13px !important; font-weight: 500 !important; }
+[data-testid="attachment-list"] > div > [role="button"]:nth-child(2) { width: 28px !important; height: 28px !important; margin: 0 4px !important; }
+/* Up to Paseo 0.21 each pill's remove button (the button right after it) sits on its top-right corner, smaller, instead of over the top-left one. */
 [data-testid^="composer-"][data-testid$="-attachment-pill"] + [role="button"] { top: -6px !important; left: auto !important; right: -6px !important; width: 20px !important; height: 20px !important; border-radius: 10px !important; }
 /* Fullscreen reuses the same box (from 0.17 with its toolbar hidden, not unmounted); Paseo gives it no padding there, so drop the card's. */
 [data-testid="composer-fullscreen"] [data-cp-part="composer"] { padding: 0 !important; gap: 0 !important; border-radius: 0 !important; }

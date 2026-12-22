@@ -2,6 +2,7 @@ import type { PluginTimelineData } from "@getpaseo/plugin";
 import type { PluginClientContext, PluginComposer, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { copyText, useToast, type ToastApi } from "@getpaseo/plugin/client/ui";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { expandProviderSnapshot } from "@getpaseo/protocol/provider-snapshot-codec";
 import { useEffect } from "react";
 import { Dimensions, Platform, View } from "react-native";
 import { Dashboard } from "./client/dashboard";
@@ -133,13 +134,14 @@ export default function contribute(client: PluginClientContext) {
   const unstack = stackImages();
   const unicons = nativeIconSet(() => currentPrefs().iconSet);
 
-  // The composer's model selector rail lists every provider, which Paseo only renders for new chats.
+  // The composer's model selector rail draws the providers Paseo's own rail offers, from this list.
   const loadProviders = () =>
     client.paseo.providers
       .snapshot()
-      .then(({ entries }) =>
+      .then(({ entries, compactSnapshot }) =>
         setRailProviders(
-          entries
+          // After Paseo switches or remakes its connection, its client hands plugins the compact form with empty entries.
+          (compactSnapshot ? expandProviderSnapshot(compactSnapshot) : entries)
             .filter((e) => e.enabled !== false)
             .map((e) => ({
               id: e.provider,

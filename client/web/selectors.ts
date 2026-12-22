@@ -31,7 +31,8 @@ export const MERMAID_SOURCE = '[data-paseo-markdown-tag="pre"][data-paseo-markdo
 export const LANG = '[data-paseo-markdown-language]:not([data-paseo-markdown-language=""])';
 export const SLASH = '[data-testid="composer-autocomplete-popover"]';
 export const SLASH_GLIDE_MS = 140;
-export const CHIP = ':is([data-testid="combined-model-selector"], [data-testid="agent-thinking-selector"], [data-testid="mode-control"])';
+// The Agent settings dialog (narrow composers) gives its whole mode list the mode chip's id.
+export const CHIP = ':is([data-testid="combined-model-selector"], [data-testid="agent-thinking-selector"], [data-testid="mode-control"]:not([data-testid="agent-controls-settings-list"] *))';
 export const PERMISSION = '[data-cp-part="permission"]';
 export const PLAN = '[data-testid="permission-plan-card"]';
 export const CTX = '[data-cp-part="context"]';
@@ -57,3 +58,5 @@ export const TRACK_PANEL = ':is([data-testid="subagents-track-header-panel"], [d
 // The panel the composer's background tasks pill opens (Paseo 0.16): a MenuSurface whose rows are plain views.
 export const BG_PANEL = '[data-testid="background-work-panel"]';
 export const POP ='[data-testid="combobox-desktop-container"]';
+// Every modal Paseo centers over the window (Add project, Usage, Keyboard shortcuts, What's new, Import session, …).
+export const MODAL = '[role="dialog"][aria-modal="true"]:not([data-testid="combobox-desktop-container"])';
