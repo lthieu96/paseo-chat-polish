@@ -21,9 +21,10 @@ export interface RailProvider {
 
 const MODEL_POP = `${POP}[${TAG}="models"]`;
 const THINKING_POP = `${POP}[${TAG}="thinking"]`;
-// Paseo 0.18.2's picker: a search header, then its provider rail (new chats only, hidden while searching) beside the open pane.
+// Paseo 0.18.2's picker: a search header, then its provider rail (hidden while searching, and when only one provider can be picked) beside the open pane.
 const PICKER_ROOT = '[data-testid="model-picker"]';
 const PASEO_RAIL = '[data-testid="model-picker-rail"]';
+const PROVIDER_ROW = "model-provider-";
 const PANE = '[data-testid="model-picker-list"]';
 const LIST = '[data-testid="model-picker-model-list"]';
 const SEARCH = '[data-testid="model-search-input"]';
@@ -72,6 +73,8 @@ ${MODEL_POP} ${MODEL_ROW} svg { stroke: var(--cp-accent) !important; }
 :root:is(.light, .pluginLight) [data-cp-rail] { background: color-mix(in srgb, var(--cp-fg) 5%, transparent); }
 :root:is(.light, .pluginLight) [data-cp-tip] { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
 [data-cp-rail] button { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--cp-fg); cursor: pointer; }
+/* A press lands on the button itself, so redrawing its icon, name or status mid-press doesn't lose the click. */
+[data-cp-rail] button > * { pointer-events: none; }
 [data-cp-rail] button:hover { background: var(--cp-control); }
 [data-cp-rail] button[aria-current="true"] { background: var(--cp-control); font-weight: 500; }
 [data-cp-rail] button[aria-current="true"]::before { content: ""; position: absolute; left: -4px; top: 8px; bottom: 8px; width: 2px; border-radius: 999px; background: var(--cp-accent); }
@@ -192,15 +195,19 @@ function markPicked(pop: DomElement) {
   }
 }
 
-/** Popovers that opened with Paseo's own rail: a new chat, which can switch provider. Searching unmounts that rail, so remember it. */
-const switchable = new WeakSet<DomElement>();
+/** The providers in each popover's own Paseo rail (id to name), the ones that can be picked. Searching unmounts that rail, so remember them. */
+const pickable = new WeakMap<DomElement, Map<string, string>>();
 
 /** The left provider rail, the model count and shorter descriptions. Paseo's own list still does the selecting. */
 function decorateModels(pop: DomElement) {
   const root = pop.querySelector(PICKER_ROOT);
   if (!root) return;
-  if (pop.querySelector(PASEO_RAIL)) switchable.add(pop);
-  const canSwitch = switchable.has(pop);
+  const own = pop.querySelector(PASEO_RAIL)?.querySelectorAll(`[data-testid^="${PROVIDER_ROW}"]`);
+  if (own) pickable.set(pop, new Map(Array.from(own).map((row) => [row.getAttribute("data-testid")!.slice(PROVIDER_ROW.length), row.textContent ?? ""])));
+  const offered = pickable.get(pop);
+  const canSwitch = !!offered;
+  // Paseo's rail is hidden, so a provider the snapshot lacks (late, or failed) still shows here, under the name in that rail.
+  const providers = offered ? Array.from(offered, ([id, label]) => railProviders.find((p) => p.id === id) ?? { id, label, status: "ready" as const, models: [] }) : railProviders;
   const searching = !!(pop.querySelector(SEARCH) as { value?: string } | null)?.value;
   searching ? pop.setAttribute("data-cp-searching", "") : pop.removeAttribute("data-cp-searching");
   // The open pane names its provider through its settings button; the Profiles pane has none.
@@ -238,17 +245,35 @@ function decorateModels(pop: DomElement) {
     pop.appendChild(rail);
   }
   const item = (id: string, label: string, icon: string, extra = "") =>
-    `<button type="button" data-cp-provider="${esc(id)}" aria-current="${id === current}"${!canSwitch && id !== current ? ' aria-disabled="true"' : ""}><span data-cp-icon>${icon}</span><span data-cp-label title="${esc(label)}">${esc(label)}</span>${extra}</button>`;
+    `<button type="button" data-cp-provider="${esc(id)}" title="${esc(label)}" aria-current="${id === current}"${!canSwitch && id !== current ? ' aria-disabled="true"' : ""}><span data-cp-icon>${icon}</span><span data-cp-label>${esc(label)}</span>${extra}</button>`;
   const status = (p: RailProvider) =>
     p.status === "loading" ? `<span data-cp-icon data-cp-status="loading">${LOADER}</span>` : p.status === "error" || p.status === "unavailable" ? `<span data-cp-icon data-cp-status="error">${ALERT}</span>` : "";
-  const html = [canSwitch ? `${item("profiles", t("web.profiles"), BOOKMARK)}<hr>` : "", ...railProviders.map((p) => item(p.id, p.label, iconFor(p), status(p)))].join("");
+  const html = [canSwitch ? `${item("profiles", t("web.profiles"), BOOKMARK)}<hr>` : "", ...providers.map((p) => item(p.id, p.label, iconFor(p), status(p)))].join("");
   if (railHtml.get(rail) !== html) {
-    rail.innerHTML = html;
+    updateRail(rail, html);
     railHtml.set(rail, html);
   }
   const active = rail.querySelector('[aria-current="true"]');
   const offset = active ? active.getBoundingClientRect().top - rail.getBoundingClientRect().top : 0;
   if (opening && offset > rail.getBoundingClientRect().height - 36) rail.scrollTop += offset - 120;
+}
+
+/** Keeps the buttons that stay: replacing one mid-press loses its click, and providers refresh just as the picker opens. */
+function updateRail(rail: DomElement, html: string) {
+  const fresh = document.createElement("div");
+  fresh.innerHTML = html;
+  const next = Array.from(fresh.children);
+  const id = (el?: DomElement) => el?.getAttribute("data-cp-provider");
+  if (rail.children.length !== next.length || next.some((el, i) => id(el) !== id(rail.children[i]))) {
+    rail.innerHTML = html;
+    return;
+  }
+  next.forEach((el, i) => {
+    const button = rail.children[i];
+    const current = el.getAttribute("aria-current");
+    if (current) button.setAttribute("aria-current", current);
+    if (button.innerHTML !== el.innerHTML) button.innerHTML = el.innerHTML;
+  });
 }
 
 function wireRail(pop: DomElement, rail: DomElement) {
@@ -263,7 +288,7 @@ function wireRail(pop: DomElement, rail: DomElement) {
     // Drive Paseo's own (hidden) rail; it can mount a frame late.
     let tries = 0;
     const open = () => {
-      const row = pop.querySelector(id === "profiles" ? '[data-testid="model-picker-rail-profiles"]' : `[data-testid="model-provider-${id}"]`);
+      const row = pop.querySelector(id === "profiles" ? '[data-testid="model-picker-rail-profiles"]' : `[data-testid="${PROVIDER_ROW}${id}"]`);
       if (row) row.click();
       else if (++tries < 30) requestAnimationFrame(open);
     };

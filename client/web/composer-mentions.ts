@@ -72,6 +72,11 @@ const iconOf = (row: Row) => (row.kind === "file" ? fileRowIcon(row) : row.kind 
 // What Paseo puts on a drag from its file tree.
 const WORKSPACE_FILE = "application/x-paseo-workspace-file+json";
 const IMAGE_PILL = '[data-testid="composer-image-attachment-pill"]';
+// Paseo 0.22 draws the attachments as chips on one line; when they don't fit, a summary takes their place and the chips stay, unseen
+// and without their testIDs.
+const LINE = '[data-testid="attachment-line"]';
+const FOLDED_CHIP = `${LINE} > [aria-hidden="true"] > *`;
+const inTray = (el: DomElement) => el.matches(IMAGE_PILL) || !!el.closest(LINE) || !!el.querySelector(`${IMAGE_PILL}, ${LINE}`);
 // The image types Paseo attaches as images (others become file attachments).
 const RASTER = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -395,7 +400,7 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
     const composer = root && (byRoot.get(root) as Composer | undefined);
     const field = root?.querySelector("textarea") as Field | null | undefined;
     if (!data || !composer || !field) return;
-    let images = root!.querySelectorAll(IMAGE_PILL).length;
+    let images = imagePills(root!).length;
     // Each reference with whether Paseo surely attaches its file.
     const refs: Array<[string, boolean]> = [];
     if (e.type === "drop") {
@@ -428,36 +433,35 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
   for (const [type, l] of events) doc.addEventListener(type, l, true);
 
   // Removing an image takes its references out of the prompt and renumbers the later ones ([#3 …] becomes [#2 …]), so
-  // each still names the image Paseo sends at that place. Each composer's image pills are kept in order to tell which one went.
-  let pills = new WeakMap<DomElement, DomElement[]>();
+  // each still names the image Paseo sends at that place. Each composer's images are kept in order to tell which one went.
+  let pills = new WeakMap<DomElement, unknown[]>();
   const readPills = (root: DomElement) => {
-    pills.set(root, Array.from(root.querySelectorAll(IMAGE_PILL)));
+    const before = pills.get(root) ?? [];
+    const now = imagePills(root).map(imageId);
+    pills.set(root, now);
     imageListeners.forEach((listener) => listener());
+    // Exactly one gone, from a composer still on screen: a removal, not a send clearing the tray or a tab closing.
+    const gone = before.filter((id) => !now.includes(id));
+    const composer = byRoot.get(root) as { setPrompt(text: string): void } | undefined;
+    const field = root.querySelector("textarea") as Field | null;
+    if (gone.length !== 1 || now.length !== before.length - 1 || !root.isConnected || !composer || !field || !callbacks.on("fileRefs")) return;
+    // The text on screen, not the handle's prompt: that is a snapshot from the last render, and after a send (a queued one too)
+    // it still holds the sent text, which would come back.
+    const next = dropImageRef(field.value, before.indexOf(gone[0]) + 1);
+    if (next !== field.value) composer.setPrompt(next);
   };
   const unwatch = watchDom(
     {
       added: (roots) => {
         for (const added of roots) {
           const root = added.closest(ROOT) ?? (added.querySelector(IMAGE_PILL) ? added.querySelector(ROOT) : null);
-          if (root && (added.matches(IMAGE_PILL) || added.querySelector(IMAGE_PILL) || !pills.has(root))) readPills(root);
+          if (root && (inTray(added) || !pills.has(root))) readPills(root);
         }
       },
       removed: (nodes) => {
         for (const { el, from } of nodes) {
-          if (!el.matches(IMAGE_PILL) && !el.querySelector(IMAGE_PILL)) continue;
           const root = from.closest(ROOT);
-          const before = root && pills.get(root);
-          if (!root || !before) continue;
-          readPills(root);
-          // Exactly one gone, from a composer still on screen: a removal, not a send clearing the tray or a tab closing.
-          const gone = before.filter((pill) => !pill.isConnected);
-          const composer = byRoot.get(root) as { setPrompt(text: string): void } | undefined;
-          const field = root.querySelector("textarea") as Field | null;
-          if (gone.length !== 1 || !root.isConnected || !composer || !field || !callbacks.on("fileRefs")) continue;
-          // The text on screen, not the handle's prompt: that is a snapshot from the last render, and after a send (a queued one too)
-          // it still holds the sent text, which would come back.
-          const next = dropImageRef(field.value, before.indexOf(gone[0]!) + 1);
-          if (next !== field.value) composer.setPrompt(next);
+          if (root && pills.has(root) && (from.closest(LINE) || inTray(el))) readPills(root);
         }
       },
     },
@@ -494,7 +498,26 @@ type Web = typeof globalThis & {
   DataTransfer: new () => { items: { add(file: unknown): void } };
   ClipboardEvent: new (type: string, init: { clipboardData: unknown; bubbles: boolean; cancelable: boolean }) => unknown;
 };
-const imagePills = (root: DomElement) => Array.from(root.querySelectorAll(IMAGE_PILL));
+type Entry = { key: string; kind: { type: string } };
+type Fiber = { memoizedProps?: { entry?: Entry } | null; return?: Fiber | null };
+/**
+ * What Paseo 0.22 draws a chip from. shortcut: reads React internals, as nothing in the DOM tells a folded image chip from a file's or
+ * keeps an image's identity when Paseo redraws the chips (at every step between one and two attachments); drop once plugins can read
+ * a composer's images.
+ */
+function chipEntry(chip: DomElement): Entry | undefined {
+  const key = Object.keys(chip).find((k) => k.startsWith("__reactFiber$"));
+  let fiber = key ? (chip as unknown as Record<string, Fiber | null | undefined>)[key] : undefined;
+  for (let i = 0; fiber && i < 12; fiber = fiber.return, i++) if (fiber.memoizedProps?.entry?.key) return fiber.memoizedProps.entry;
+}
+const imagePills = (root: DomElement) => {
+  const folded = Array.from(root.querySelectorAll(FOLDED_CHIP));
+  return folded.length ? folded.filter((chip) => chipEntry(chip)?.kind?.type === "image") : Array.from(root.querySelectorAll(IMAGE_PILL));
+};
+// The same for an image before and after its pill is redrawn; up to Paseo 0.21 a pill lasts as long as its image.
+const imageId = (pill: DomElement): unknown => chipEntry(pill)?.key ?? pill;
+// Inside the chip from Paseo 0.22, right after the pill before.
+const removeButton = (pill: DomElement) => (pill.closest(LINE) ? pill.lastElementChild : pill.nextElementSibling);
 // Told whenever a composer's images change (composerMentions watches the pills), for the stash control to count them.
 const imageListeners = new Set<() => void>();
 export const subscribeComposerImages = (listener: () => void) => (imageListeners.add(listener), () => void imageListeners.delete(listener));
@@ -535,7 +558,7 @@ export const composerImageCount = (node: unknown) => {
 
 /**
  * The images in the composer `node` is in, named after the prompt's [#N name] references; null when one can't be read (its preview
- * still loading, say).
+ * still not loaded after a second, say).
  */
 export async function readComposerImages(node: unknown, prompt: string): Promise<StashImage[] | null> {
   const root = rootOf(node);
@@ -545,7 +568,10 @@ export async function readComposerImages(node: unknown, prompt: string): Promise
     return await Promise.all(
       imagePills(root).map(async (pill, i) => {
         // React Native Web draws an image as a background, with an <img> beside it once loaded.
-        const src = pill.querySelector("img")?.getAttribute("src") ?? /url\("?([^")]+)"?\)/.exec(pill.querySelector('[style*="background-image"]')?.getAttribute("style") ?? "")?.[1];
+        const preview = () => pill.querySelector("img")?.getAttribute("src") ?? /url\("?([^")]+)"?\)/.exec(pill.querySelector('[style*="background-image"]')?.getAttribute("style") ?? "")?.[1];
+        // Paseo 0.22 loads the previews again whenever it redraws the chips, so one just attached can take a moment.
+        for (let waited = 0; !preview() && waited < 1000; waited += 50) await new Promise<void>((resolve) => setTimeout(resolve, 50));
+        const src = preview();
         if (!src) throw new Error("preview not loaded");
         const blob = await fetch(src).then((response) => response.blob(), () => drawn(pill.querySelector("img")));
         const type = blob.type || "image/png";
@@ -563,7 +589,8 @@ export async function removeComposerImages(node: unknown) {
   const root = rootOf(node);
   if (!root) return;
   for (let left = imagePills(root).length; left > 0; left--) {
-    (imagePills(root)[left - 1]?.nextElementSibling as { click?(): void } | null)?.click?.();
+    const pill = imagePills(root)[left - 1];
+    if (pill) removeButton(pill)?.click();
     if (!(await imagesReach(root, left - 1))) return;
   }
 }

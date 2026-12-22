@@ -2,7 +2,7 @@
 import { tagContextCard } from "./context-card";
 import { within, type ComputedStyle, type DomElement, type ResizeObserverClass, type WebDocument } from "./dom";
 import { rowIconMask } from "./icons";
-import { ACTION, BG_PANEL, CHIP, CTX, PERMISSION, PLAN, PRIMARY, ROW, ROW_HEAD, ROW_ICON, SECONDARY, SETTINGS_PANE, SLASH, SLASH_GLIDE_MS, SURFACE, USAGE, WORKING_BOX } from "./selectors";
+import { ACTION, BG_PANEL, CHIP, CTX, MODAL, PERMISSION, PLAN, PRIMARY, ROW, ROW_HEAD, ROW_ICON, SECONDARY, SETTINGS_PANE, SLASH, SLASH_GLIDE_MS, SURFACE, USAGE, WORKING_BOX } from "./selectors";
 
 declare const document: WebDocument;
 declare function getComputedStyle(el: DomElement): ComputedStyle;
@@ -85,9 +85,10 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   ['[data-cp-part="usage-limits"] > div', (el) => el, "limit-body"],
   ['[data-cp-part="limit-body"] > div', (el) => (el.children.length === 1 && !el.firstElementChild?.firstElementChild && !el.textContent ? el : null), "limit-bar"],
   ['[data-testid^="model-row-"] > div > div:nth-child(2)', (el) => el, "model-text"],
-  // Paseo's Add project and Usage modals (0.17): the dialog, its header (the title's row) and footer, then their controls.
-  ['[data-testid="add-project-flow-title"], [data-testid="usage-modal-title"]', (el) => el.closest('[role="dialog"]'), "dialog"],
-  ['[data-testid="add-project-flow-title"], [data-testid="usage-modal-title"]', (el) => el.parentElement?.parentElement?.parentElement, "dialog-head"],
+  // Paseo's modals (a picker's popover is a dialog too, with a testID): the card and its header, the first child when it's ruled off
+  // (a modal without a title has none). Then Add project's footer and controls (0.17).
+  [MODAL, (el) => el, "dialog"],
+  [`${MODAL} > div:first-child`, (el) => (parseFloat(getComputedStyle(el).borderBottomWidth) > 0 ? el : null), "dialog-head"],
   ['[data-testid="add-project-flow-submit"]', (el) => el.parentElement, "dialog-foot"],
   ['[data-testid="add-project-flow-submit"]', (el) => el, "primary"],
   ['[data-testid="add-project-flow-browse"]', (el) => el, "secondary"],

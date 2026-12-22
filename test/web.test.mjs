@@ -360,6 +360,54 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           document.execCommand = exec;
           checks.selectionCopyFailure = textDenied === 'Copy failed. Try again.' && mdFalse === textDenied && textOk === 'Copied' && copied[0] === 'Text' && copyMenu.isConnected;
           uncopy(); getSelection().removeAllRanges();
+          // The composer's images: Paseo 0.22 redraws every chip at each step between one and two, and folds them (no testIDs) behind a summary.
+          const composerRoot = document.createElement('div'); composerRoot.dataset.testid = 'message-input-root';
+          composerRoot.innerHTML = '<div id="tray"></div><textarea></textarea>'; document.body.appendChild(composerRoot);
+          const area = composerRoot.querySelector('textarea'); const tray = composerRoot.querySelector('#tray');
+          const mentions = load('web/composer-mentions');
+          const unmention = mentions.composerMentions({ on: () => true, search: async () => ({}), pick() {}, stash() {} });
+          const unbridge = mentions.bridgeComposer(area, { setPrompt: (text) => { area.value = text; } });
+          const drawChips = (keys, folded) => {
+            const line = document.createElement('div'); line.dataset.testid = 'attachment-line';
+            line.innerHTML = '<div aria-hidden="' + !!folded + '"></div>' + (folded ? '<div data-testid="attachment-summary"></div>' : '');
+            for (const key of keys) {
+              const kind = key.split(':')[0]; const chip = document.createElement('div'); chip.innerHTML = '<div role="button"></div><div role="button"></div>';
+              if (!folded) chip.dataset.testid = 'composer-' + kind + '-attachment-pill';
+              chip.__reactFiber$t = { memoizedProps: {}, return: { memoizedProps: { entry: { key, kind: { type: kind } } } } };
+              chip.lastElementChild.onclick = () => drawChips(keys.filter((k) => k !== key), folded);
+              line.firstElementChild.appendChild(chip);
+            }
+            tray.replaceChildren(...(keys.length ? [line] : []));
+          };
+          drawChips(['image:a']); await wait(); area.value = '[#1 x.png] and [#2 x.png]';
+          drawChips(['image:a', 'image:b']); await wait();
+          checks.imageRefsKeptOnAdd = area.value === '[#1 x.png] and [#2 x.png]' && mentions.composerImageCount(area) === 2;
+          drawChips(['image:b']); await wait();
+          checks.imageRefsRenumbered = area.value === 'and [#1 x.png]';
+          drawChips(['image:a', 'image:b', 'image:c', 'file:d'], true); await wait(); area.value = '[#1 a.png] [#2 b.png] [#3 c.png]';
+          checks.foldedImagesCounted = mentions.composerImageCount(area) === 3;
+          drawChips(['image:a', 'image:c', 'file:d'], true); await wait();
+          checks.foldedRemovalRenumbers = area.value === '[#1 a.png] [#2 c.png]';
+          await mentions.removeComposerImages(area);
+          checks.foldedImagesRemoved = mentions.composerImageCount(area) === 0 && tray.querySelectorAll('[role="button"]').length === 2;
+          // The provider rail lists what Paseo's own rail offers, even a provider the snapshot lacks, and a refresh keeps its buttons, so a press under way isn't lost.
+          const picker = load('web/model-picker');
+          const pickerPop = document.createElement('div'); pickerPop.dataset.testid = 'combobox-desktop-container';
+          pickerPop.innerHTML = '<div><div data-testid="model-picker"><div><input data-testid="model-search-input"></div><div><div data-testid="model-picker-rail"><div data-testid="model-picker-rail-profiles"></div><div data-testid="model-provider-claude"></div><div data-testid="model-provider-codex"></div><div data-testid="model-provider-work">Work</div></div><div data-testid="model-picker-list"><div><div>Claude</div><div data-testid="selector-header-settings-claude"></div></div><div data-testid="model-picker-model-list"></div></div></div></div></div>';
+          document.body.prepend(pickerPop);
+          const setRail = (codex) => picker.setRailProviders([['claude', 'ready'], ['codex', codex], ['copilot', 'unavailable']].map(([id, status]) => ({ id, label: id, status, models: [] })));
+          setRail('loading');
+          picker.decoratePopovers([pickerPop]);
+          const railItems = () => [...pickerPop.querySelectorAll('[data-cp-provider]')];
+          checks.railListsPickable = railItems().map((el) => el.dataset.cpProvider).join() === 'profiles,claude,codex,work' && railItems()[3].textContent === 'Work' && railItems().every((el) => !el.hasAttribute('aria-disabled'));
+          const codexItem = railItems()[2]; const wasLoading = !!codexItem.querySelector('[data-cp-status="loading"]');
+          setRail('ready');
+          checks.railKeepsButtons = wasLoading && railItems()[2] === codexItem && !codexItem.querySelector('[data-cp-status]');
+          pickerPop.remove();
+          const modeSheet = document.createElement('div'); modeSheet.innerHTML = '<div data-testid="agent-controls-settings-list"><div><div data-testid="mode-control"></div></div></div><div data-testid="mode-control"></div>';
+          const { CHIP } = load('web/selectors');
+          checks.modeListIsNoChip = modeSheet.querySelectorAll(CHIP).length === 1 && modeSheet.lastElementChild.matches(CHIP);
+          unbridge(); unmention(); composerRoot.remove();
           document.title = JSON.stringify({ checks, errors });
         })().catch((error) => { document.title = JSON.stringify({ error: error.stack, checks }); }).finally(() => fetch('/done'));
       </script></body></html>`;
@@ -382,7 +430,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 47);
+    assert.equal(Object.keys(report.checks).length, 55);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });
