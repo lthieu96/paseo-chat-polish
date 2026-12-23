@@ -172,6 +172,18 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           badge.insertAdjacentHTML('beforeend', '<div><div style="max-height: 400px;"><div><div id="sec"><div dir="auto">Details</div><div><div><div dir="auto">Limit</div><div dir="auto">3</div></div></div></div></div></div></div>'); await wait();
           checks.turnEnter = remounted && document.getElementById('railNew').hasAttribute('data-cp-enter') && badge.lastElementChild.hasAttribute('data-cp-enter') && document.getElementById('sec').dataset.cpPart === 'tool-section';
           turn.remove(); await wait();
+          // A row Paseo keeps off the rail between two rows on it: the row before is marked, and only a marked row can start the rule that drops its
+          // bottom margin. A :has starting at every history row costs a restyle around each row that mounts.
+          const offRail = document.createElement('section');
+          const railRow = (id) => '<div data-history-row-id="' + id + '"><div style="margin-bottom: 12px"><div><div data-testid="tool-call-badge"><div><button></button></div></div></div></div></div>';
+          offRail.innerHTML = railRow('k1') + '<div data-history-row-id="k2"><div style="margin-bottom: 12px"><div data-testid="user-message"></div></div></div>' + railRow('k3');
+          document.body.appendChild(offRail); await wait();
+          const margins = () => [...offRail.children].map((row) => getComputedStyle(row.firstElementChild).marginBottom).join();
+          const railMargins = offRail.children[1].hasAttribute('data-cp-on-rail') && offRail.children[0].hasAttribute('data-cp-before-rail') && margins() === '0px,0px,12px';
+          offRail.lastElementChild.remove(); await wait();
+          const everyRow = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText?.includes('[data-history-row-id]:has('));
+          checks.rowBeforeRail = railMargins && margins() === '12px,12px' && everyRow.length === 0;
+          offRail.remove(); await wait(); checks.observerSettles &&= !capped; batches = 0;
           // Paseo 0.16's turn footer: turn-footer > slot > row of [actions (copy, fork), timing label]; the footer row and its gap are tagged from it.
           const foot = document.createElement('div');
           foot.innerHTML = '<div><div><div data-testid="assistant-message"></div></div><div data-testid="turn-footer" id="tf"><div><div id="fr"><div><button aria-label="Copy turn"></button><div><button data-testid="assistant-fork-menu-trigger"></button></div></div><button><div>4s</div></button></div></div></div></div>';
@@ -430,7 +442,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 55);
+    assert.equal(Object.keys(report.checks).length, 56);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });

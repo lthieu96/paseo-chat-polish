@@ -394,6 +394,7 @@ export function tagParts(roots: DomElement[]) {
     if (!row || row.hasAttribute("data-cp-merged-away") || row.querySelector(":scope > div > [data-cp-indent]")) return;
     const between = onRail(visible(row.previousElementSibling, "previousElementSibling")) && !!railOf(visible(row.nextElementSibling, "nextElementSibling"));
     between ? row.setAttribute("data-cp-on-rail", "") : row.removeAttribute("data-cp-on-rail");
+    if (between) row.previousElementSibling?.setAttribute("data-cp-before-rail", ""); // only where the CSS looks; its :has decides
   };
   const markEnd = (row: DomElement | null | undefined) => {
     const rail = railOf(row), next = visible(row?.nextElementSibling, "nextElementSibling");

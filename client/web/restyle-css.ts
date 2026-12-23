@@ -534,7 +534,7 @@ ${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; l
 ${ON_RAIL} { overflow: hidden; }
 ${ON_RAIL} > div { position: relative; margin-bottom: 0 !important; }
 ${ON_RAIL} > div::before { content: ""; position: absolute; left: 17px; top: 0; bottom: -100px; border-left: 1px solid var(--cp-rule); pointer-events: none; }
-[data-history-row-id]:has(+ [data-cp-on-rail] + [data-history-row-id] > div > [data-cp-indent]) > div { margin-bottom: 0 !important; } /* ON_RAIL's row before it; :has can't nest */
+[data-cp-before-rail]:has(+ [data-cp-on-rail] + [data-history-row-id] > div > [data-cp-indent]) > div { margin-bottom: 0 !important; } /* ON_RAIL's row before it (tagParts marks it: a :has on every row costs a restyle around each row that mounts); :has can't nest */
 /* Text between the turn's rows is one more step of the list: close to the rows on both sides, the same gap above and below
    (msg-item, here the rail, holds the gap below). */
 [data-cp-indent] > [data-testid="assistant-message"] { padding-top: 0 !important; padding-bottom: 0 !important; margin-top: calc(2 * var(--cp-d-pad)) !important; }
