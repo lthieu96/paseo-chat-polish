@@ -358,6 +358,9 @@ export function tagParts(roots: DomElement[]) {
       el.style.setProperty("--cp-enter-delay", `${Math.min(entering++, 5) * 15}ms`);
     }
   }
+  // A plugin view's wrapper on the rail, marked here for the CSS: rules that stepped down from its inline style cost most of the restyling
+  // while the list scrolls.
+  for (const view of within(roots, '[data-cp-indent] > [style="display: contents;"]')) view.setAttribute("data-cp-view", "");
   // Command Center fills its keyboard row with surfaceSelected, derived from surface0: on the panel the restyle lifts, it all but vanishes.
   // Marked by that fill (Paseo sets no attribute for it) so the CSS can light it a step up.
   for (const row of within(roots, '[data-testid="command-center-panel"] button:not([data-testid^="command-center-tab-"])')) {

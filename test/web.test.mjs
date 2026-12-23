@@ -171,6 +171,23 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           const badge = opened.querySelector('[data-testid="tool-call-badge"]');
           badge.insertAdjacentHTML('beforeend', '<div><div style="max-height: 400px;"><div><div id="sec"><div dir="auto">Details</div><div><div><div dir="auto">Limit</div><div dir="auto">3</div></div></div></div></div></div></div>'); await wait();
           checks.turnEnter = remounted && document.getElementById('railNew').hasAttribute('data-cp-enter') && badge.lastElementChild.hasAttribute('data-cp-enter') && document.getElementById('sec').dataset.cpPart === 'tool-section';
+          // Opened again with a plugin view on the rail and a view that lists steps, all mounted in the summary's own batch: by their first frame the
+          // same elements rise in as when the rule read the wrapper's inline style, and none shows before it does.
+          const chevron = summary.querySelector('[style]'); chevron.style.transform = 'rotate(0deg)'; await wait();
+          const view = (inside) => '<div data-history-row-id="v"><div><div><div style="display: contents;">' + inside + '</div></div></div></div>';
+          const risen = document.createElement('div');
+          risen.innerHTML = '<div data-history-row-id="v"><div><div><div data-testid="tool-call-badge" data-rises><div><button></button></div></div></div></div></div>'
+            + view('<div data-rises style="margin: 9px 0"></div>') + view('<div data-cp-turn-steps><div data-rises></div><div data-rises></div></div>');
+          const first3 = [...risen.children]; chevron.style.transform = 'rotate(90deg)'; turn.firstElementChild.after(...first3);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const inRows = (selector) => first3.flatMap((row) => [...row.querySelectorAll(selector)]);
+          const rises = inRows('*').filter((el) => getComputedStyle(el).animationName === 'cp-enter');
+          const byStyle = inRows(':is([data-cp-indent][data-cp-enter] > :not([style="display: contents;"]), [data-cp-indent][data-cp-enter] > [style="display: contents;"] > :not([data-cp-turn-steps]), [data-cp-indent][data-cp-enter] [data-cp-turn-steps] > *)');
+          const same = (one, other) => one.length === other.length && one.every((el, at) => el === other[at]);
+          checks.turnRise = same(rises, inRows('[data-rises]')) && same(rises, byStyle) && rises.every((el) => el.getAnimations().length === 1 && Number(getComputedStyle(el).opacity) < 1)
+            && getComputedStyle(inRows('[data-rises]')[1]).marginTop === '0px';
+          // Rules that stepped down from this inline style cost most of the restyling while the list scrolls.
+          checks.noStepFromStyle = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).every((rule) => !/\\[style="display: contents;"\\] >/.test(rule.selectorText ?? ''));
           turn.remove(); await wait();
           // A row Paseo keeps off the rail between two rows on it: the row before is marked, and only a marked row can start the rule that drops its
           // bottom margin. A :has starting at every history row costs a restyle around each row that mounts.
@@ -442,7 +459,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 56);
+    assert.equal(Object.keys(report.checks).length, 58);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });
