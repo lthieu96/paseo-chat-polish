@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { openExternalUrl, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { copyText, Markdown, ScrollView, StreamedText, useToast } from "@getpaseo/plugin/client/ui";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, Image, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Image, LayoutAnimation, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
 import type { z } from "zod";
 import { readImage } from "../shared/image";
@@ -24,6 +24,7 @@ import type { HtmlData } from "./html";
 import { closeStackViewer, registerStackViewerHost, setStackViewerIndex, useStackViewer } from "./stack-viewer";
 import { HtmlFrame, lastFrameHeight, liveColors, useHovered, useHtmlTheme, windowButtonsInset } from "./html-frame";
 import { htmlPage } from "../shared/page";
+import { ZoomArea } from "./zoom";
 import { inlineImages, localImages, openHtml, storedPage } from "../shared/html";
 
 type Colors = PluginTheme["colors"];
@@ -1021,9 +1022,16 @@ function LightboxButton({ icon, label, onPress, size = 32 }: { icon: string; lab
   );
 }
 
+// The iOS and Android apps, where this viewer is the one people see (web and desktop get Paseo's own) and touch is the only input.
+const PHONE_APP = Platform.OS === "ios" || Platform.OS === "android";
+// What the status bar or the notch covers at the top of the viewer, which is drawn under them.
+// shortcut: 24pt, Android's standard bar, where React Native reports no height (it reads the window's insets once, and gets 0 before the window has any); drop when React Native core reports live insets on Android.
+// shortcut: iOS gives a plugin no inset to read, so it gets the tallest iPhone's (the iPhone Air's 68pt upright, 20pt on its side) and a shorter one a spare gap; raise them for a taller iPhone, and read the inset from the plugin API once it offers one.
+const statusBarHeight = (sideways: boolean) => (Platform.OS === "android" ? StatusBar.currentHeight || 24 : sideways ? 20 : 68);
+
 /**
  * Full-window viewer for a reply's images: fitted to the window, click (or Z) for actual size with scrolling, arrows between
- * images, Esc or a click on the backdrop to close.
+ * images, Esc or a click on the backdrop to close. In the phone apps two fingers zoom and one moves the image instead of scrolling.
  */
 function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: string; url: string }>; index: number; onIndex(i: number): void; onClose(): void }) {
   const image = images[index]!;
@@ -1032,6 +1040,8 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: st
   const win = useWindowDimensions();
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [zoomed, setZoomed] = useState(false);
+  // The top row's height: in the phone apps with the inset above it, once that is laid out.
+  const [top, setTop] = useState(56);
   const many = images.length > 1;
   const go = useCallback((step: number) => (setZoomed(false), onIndex((index + step + images.length) % images.length)), [index, images.length, onIndex]);
   // The previous size stays until the next image is measured, so the frame doesn't collapse between images.
@@ -1054,49 +1064,68 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: st
   }, [go, many, onClose]);
   // Fitted: the largest size that leaves room for the chrome, never above actual size except that a tiny image grows to 320pt.
   // Zoomed: actual size, or twice the fitted size for an image already shown whole, so a click always magnifies.
-  const room = { w: win.width - (many ? 160 : 64), h: win.height - 136 };
+  const room = { w: win.width - (many ? 160 : 64), h: win.height - 80 - top };
   const fit = natural ? Math.min(Math.max(1, 320 / Math.max(natural.w, natural.h)), room.w / natural.w, room.h / natural.h) : 1;
-  const scale = zoomed ? Math.max(1, fit * 2) : fit;
+  // Phone apps lay the image out at the zoomed size whatever the zoom, and ZoomArea scales it from there (so no percent label: a pinch's size isn't known here).
+  const scale = zoomed || PHONE_APP ? Math.max(1, fit * 2) : fit;
   const shown = natural ? { width: Math.round(natural.w * scale), height: Math.round(natural.h * scale) } : { width: Math.min(room.w, 640), height: Math.min(room.h, 400) };
   const chrome = { color: "#ffffff", fontSize: 13 } as const;
+  const bar = (
+    <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "center", gap: 12, height: 56, paddingHorizontal: 16 }}>
+      <View pointerEvents="none" style={{ flex: 1, flexDirection: "row", alignItems: "baseline", gap: 10, minWidth: 0 }}>
+        <Text style={[chrome, { fontWeight: "500", flexShrink: 1 }]} numberOfLines={1}>
+          {image.alt || t("chat.image")}
+        </Text>
+        {natural ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${natural.w} × ${natural.h}`}</Text> : null}
+        {many ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${index + 1} / ${images.length}`}</Text> : null}
+      </View>
+      {natural && fit < 1 && !PHONE_APP ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${Math.round(scale * 100)}%`}</Text> : null}
+      <LightboxButton icon={zoomed ? "ZoomOut" : "ZoomIn"} label={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} />
+      <LightboxButton icon="X" label={t("chat.close")} onPress={onClose} />
+    </View>
+  );
+  const picture = uri ? (
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} style={{ cursor: zoomed ? "zoom-out" : "zoom-in" } as object}>
+      {/* Dimmed while it's still the previous image and the next one loads. */}
+      <Image source={{ uri }} style={[shown, { borderRadius: 6, opacity: stale ? 0.45 : 1 }]} resizeMode="contain" />
+    </Pressable>
+  ) : (
+    <View pointerEvents="none" style={[shown, { alignItems: "center", justifyContent: "center", gap: 8 }]}>
+      <Icon name={failed ? "ImageOff" : "Image"} size={20} color="rgba(255,255,255,0.5)" />
+      <Text style={[chrome, { opacity: 0.5 }]}>{failed ? t("chat.imageUnavailable") : t("chat.loadingImage")}</Text>
+    </View>
+  );
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent={PHONE_APP || undefined} visible animationType="fade" onRequestClose={onClose}>
       <View style={[{ flex: 1, backgroundColor: "rgba(8,9,11,0.92)" }, Platform.OS === "web" ? ({ backdropFilter: "blur(12px)" } as object) : null]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("chat.close")} onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "center", gap: 12, height: 56, paddingHorizontal: 16 }}>
-          <View pointerEvents="none" style={{ flex: 1, flexDirection: "row", alignItems: "baseline", gap: 10, minWidth: 0 }}>
-            <Text style={[chrome, { fontWeight: "500", flexShrink: 1 }]} numberOfLines={1}>
-              {image.alt || t("chat.image")}
-            </Text>
-            {natural ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${natural.w} × ${natural.h}`}</Text> : null}
-            {many ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${index + 1} / ${images.length}`}</Text> : null}
-          </View>
-          {natural && fit < 1 ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${Math.round(scale * 100)}%`}</Text> : null}
-          <LightboxButton icon={zoomed ? "ZoomOut" : "ZoomIn"} label={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} />
-          <LightboxButton icon="X" label={t("chat.close")} onPress={onClose} />
-        </View>
-        <ScrollView style={{ flex: 1 }} horizontal={false} contentContainerStyle={{ flexGrow: 1 }}>
-          <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
-            {/* The scroll area covers the backdrop, so it closes on a press itself; the image's own press zooms instead. */}
-            <Pressable
-              accessibilityLabel={t("chat.close")}
-              onPress={onClose}
-              style={{ flexGrow: 1, minWidth: win.width, minHeight: win.height - 56, alignItems: "center", justifyContent: "center", paddingHorizontal: many ? 80 : 32, paddingBottom: 56, cursor: "default" } as object}
-            >
-            {uri ? (
-              <Pressable accessibilityRole="imagebutton" accessibilityLabel={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} style={{ cursor: zoomed ? "zoom-out" : "zoom-in" } as object}>
-                {/* Dimmed while it's still the previous image and the next one loads. */}
-                <Image source={{ uri }} style={[shown, { borderRadius: 6, opacity: stale ? 0.45 : 1 }]} resizeMode="contain" />
-              </Pressable>
-            ) : (
-              <View pointerEvents="none" style={[shown, { alignItems: "center", justifyContent: "center", gap: 8 }]}>
-                <Icon name={failed ? "ImageOff" : "Image"} size={20} color="rgba(255,255,255,0.5)" />
-                <Text style={[chrome, { opacity: 0.5 }]}>{failed ? t("chat.imageUnavailable") : t("chat.loadingImage")}</Text>
-              </View>
-            )}
-            </Pressable>
-          </ScrollView>
-        </ScrollView>
+        {PHONE_APP ? (
+          <>
+            <ZoomArea zoomed={zoomed} onZoomed={setZoomed} onClose={onClose} size={shown} fitted={uri && natural ? fit / scale : 1} top={top} bottom={56}>
+              {picture}
+            </ZoomArea>
+            {/* Over the image, which passes under it when zoomed; dark enough that the row and the status bar stay readable on a bright one. */}
+            <View pointerEvents="box-none" onLayout={(e) => setTop(e.nativeEvent.layout.height)} style={{ position: "absolute", top: 0, left: 0, right: 0, paddingTop: statusBarHeight(win.width > win.height), backgroundColor: "rgba(8,9,11,0.85)" }}>
+              {bar}
+            </View>
+          </>
+        ) : (
+          <>
+            {bar}
+            <ScrollView style={{ flex: 1 }} horizontal={false} contentContainerStyle={{ flexGrow: 1 }}>
+              <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
+                {/* The scroll area covers the backdrop, so it closes on a press itself; the image's own press zooms instead. */}
+                <Pressable
+                  accessibilityLabel={t("chat.close")}
+                  onPress={onClose}
+                  style={{ flexGrow: 1, minWidth: win.width, minHeight: win.height - 56, alignItems: "center", justifyContent: "center", paddingHorizontal: many ? 80 : 32, paddingBottom: 56, cursor: "default" } as object}
+                >
+                  {picture}
+                </Pressable>
+              </ScrollView>
+            </ScrollView>
+          </>
+        )}
         {many ? (
           <>
             <View pointerEvents="box-none" style={{ position: "absolute", left: 20, top: 0, bottom: 0, justifyContent: "center" }}>
