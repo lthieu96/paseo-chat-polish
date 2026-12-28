@@ -526,7 +526,7 @@ ${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; l
 /* After the last row the rail runs 3px on and the reply follows as it does the plugin's open group; nothing follows on the rail, so a margin is safe. */
 [data-cp-indent-end] { padding-bottom: 3px !important; margin-bottom: calc(16px + var(--cp-d-row-bottom)) !important; }
 /* On the rail the plugin's rows sit flush, as in its own open group: no TIGHT margins (views.tsx), which space rows in the timeline. */
-[data-cp-indent] > [style="display: contents;"] > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+[data-cp-indent] > [data-cp-view] > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 [data-cp-merged-away] { display: none !important; }
 /* A row Paseo keeps off an opened turn's rail (tagParts: data-cp-on-rail) draws the rail's line through its whole height, inside
    Paseo's 8px row inset and 9px in like the rail; only while the next row still sits on a rail, so a turn just closed drops it.
@@ -534,7 +534,7 @@ ${SUMMARY_ICON}:not([data-cp-chev])::before { content: ""; position: absolute; l
 ${ON_RAIL} { overflow: hidden; }
 ${ON_RAIL} > div { position: relative; margin-bottom: 0 !important; }
 ${ON_RAIL} > div::before { content: ""; position: absolute; left: 17px; top: 0; bottom: -100px; border-left: 1px solid var(--cp-rule); pointer-events: none; }
-[data-history-row-id]:has(+ [data-cp-on-rail] + [data-history-row-id] > div > [data-cp-indent]) > div { margin-bottom: 0 !important; } /* ON_RAIL's row before it; :has can't nest */
+[data-cp-before-rail]:has(+ [data-cp-on-rail] + [data-history-row-id] > div > [data-cp-indent]) > div { margin-bottom: 0 !important; } /* ON_RAIL's row before it (tagParts marks it: a :has on every row costs a restyle around each row that mounts); :has can't nest */
 /* Text between the turn's rows is one more step of the list: close to the rows on both sides, the same gap above and below
    (msg-item, here the rail, holds the gap below). */
 [data-cp-indent] > [data-testid="assistant-message"] { padding-top: 0 !important; padding-bottom: 0 !important; margin-top: calc(2 * var(--cp-d-pad)) !important; }
@@ -543,7 +543,7 @@ ${ON_RAIL} > div::before { content: ""; position: absolute; left: 17px; top: 0; 
    line stays put: a plugin view's display: contents wrapper has no box to move, so its child does, and the steps the plugin lists in
    an opened turn (MergedSteps: data-cp-turn-steps) each take their turn. */
 @keyframes cp-enter { from { opacity: 0; transform: translateY(-4px); } }
-:is([data-cp-indent][data-cp-enter] > :not([style="display: contents;"]), [data-cp-indent][data-cp-enter] > [style="display: contents;"] > :not([data-cp-turn-steps]), [data-cp-indent][data-cp-enter] [data-cp-turn-steps] > *) { animation: cp-enter 160ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--cp-enter-delay, 0ms) + var(--cp-enter-step, 0ms)) both; }
+:is([data-cp-indent][data-cp-enter] > :not([data-cp-view]), [data-cp-indent][data-cp-enter] > [data-cp-view] > :not([data-cp-turn-steps]), [data-cp-indent][data-cp-enter] [data-cp-turn-steps] > *) { animation: cp-enter 160ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--cp-enter-delay, 0ms) + var(--cp-enter-step, 0ms)) both; }
 ${[2, 3, 4, 5, 6].map((n) => `[data-cp-turn-steps] > :nth-child(${n}) { --cp-enter-step: ${(n - 1) * 15}ms; }`).join("\n")}
 [data-cp-turn-steps] > :nth-child(n + 7) { --cp-enter-step: 75ms; }
 :is([data-cp-part="badge-body"], [data-cp-part="group-body"])[data-cp-enter] { animation: cp-enter 140ms cubic-bezier(0.23, 1, 0.32, 1) both; }
