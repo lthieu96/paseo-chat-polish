@@ -25,6 +25,10 @@ const CSS = `
 :root:is(.light, .pluginLight) [${DONE}] code[data-cp-md-inline] { background: color-mix(in srgb, var(--colors-foreground) 6%, transparent); }
 `;
 
+const CHILD_CALLS = ["appendChild", "insertBefore", "removeChild"] as const;
+type OwnNode = { textContent: string | null };
+type ChildCalls = { [name in (typeof CHILD_CALLS)[number]]?: (...args: unknown[]) => unknown };
+
 // The message's attached images, in order: [#2 …] is the second.
 const images = (el: DomElement) => Array.from(el.closest('[data-testid="user-message"]')?.querySelectorAll("img") ?? []);
 
@@ -50,20 +54,35 @@ function refChip(el: DomElement, source: string, ref: UserRef) {
  * while `enabled()`.
  * Paseo's text element keeps its place (so rewind, copy, the timestamp, attachments and the clamps keep working); only its
  * children are swapped for formatted ones, and its own are kept to put back. Messages without code are left untouched.
- * ponytail: Paseo renders the text as one string child of [data-message-text]; React overwrites it wholesale if the text
- * changes, which `settled` notices and redraws. Returns cleanup.
+ * React still holds the nodes taken out. A message that is one string it overwrites wholesale, which `settled` notices and redraws;
+ * from Paseo 0.22.5 it also adds and removes single nodes, so the message is handed back first (see `handBack`). Returns cleanup.
  */
 export function renderUserMarkdown(options: () => { code: boolean; refs: boolean }) {
-  // Paseo's own text nodes of each drawn message, put back as they were: React still holds them.
-  const sources = new Map<DomElement, unknown[]>();
+  // Paseo's own nodes of each drawn message, put back as they were (React still holds them), and the text they had when drawn.
+  const sources = new Map<DomElement, { nodes: OwnNode[]; text: string }>();
   let style: DomElement | undefined;
   const restore = (el: DomElement) => {
     const own = sources.get(el);
+    if (!own) return;
     sources.delete(el);
-    if (!own || !el.hasAttribute(DONE)) return;
+    for (const name of CHILD_CALLS) delete (el as unknown as ChildCalls)[name];
     el.removeAttribute(DONE);
-    for (const part of Array.from(el.querySelectorAll(":scope > [data-cp-md-part]"))) part.remove();
-    (el as unknown as { prepend(...nodes: unknown[]): void }).prepend(...own);
+    const parts = Array.from(el.querySelectorAll(":scope > [data-cp-md-part]"));
+    // No part left: React wrote the message anew, and the old nodes would double it.
+    if (!parts.length) return;
+    for (const part of parts) part.remove();
+    (el as unknown as { prepend(...nodes: unknown[]): void }).prepend(...own.nodes);
+  };
+  // React changes a message's children through these calls on the element, and throws (taking the whole chat down) if a node it holds isn't
+  // there. So a drawn message gets its own nodes back just before the call; `draw` then looks at it again.
+  const handBack = (el: DomElement) => {
+    const calls = el as unknown as ChildCalls;
+    for (const name of CHILD_CALLS) {
+      calls[name] = (...args) => {
+        restore(el);
+        return calls[name]!(...args);
+      };
+    }
   };
   const release = () => {
     for (const el of [...sources.keys()]) restore(el);
@@ -79,7 +98,7 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
       drawn = key;
       els = Array.from(document.querySelectorAll(TEXT));
     }
-    for (const [el] of sources) if (!el.isConnected) sources.delete(el);
+    for (const [el] of sources) if (!el.isConnected) restore(el);
     for (const el of els) {
       // From Paseo 0.22.5 files, commands and skills in a sent prompt are pills React keeps updating, and they can come after we drew.
       // shortcut: such a message stays as Paseo draws it, code included; draw around the pills if that is missed.
@@ -87,21 +106,19 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
         restore(el);
         continue;
       }
-      // Still ours: drawn, and React hasn't replaced the children since.
-      if (el.hasAttribute(DONE) && el.querySelector(":scope > [data-cp-md-part]")) continue;
+      // Still ours: drawn, and React hasn't replaced the children since, nor written to a text node we took out.
+      const own = sources.get(el);
+      if (own && el.querySelector(":scope > [data-cp-md-part]") && own.nodes.map((node) => node.textContent).join("") === own.text) continue;
+      restore(el);
       const source = el.textContent ?? "";
       const blocks = parseUserMarkdown(source, choice);
-      if (!blocks) {
-        // React replaced a drawn message's text with text that has no code: forget the old source, or switching off would put it back over the new text.
-        if (sources.delete(el)) el.removeAttribute(DONE);
-        continue;
-      }
+      if (!blocks) continue;
       if (!style) {
         style = document.createElement("style");
         style.textContent = CSS;
         document.head.appendChild(style);
       }
-      const own = Array.from((el as unknown as { childNodes: ArrayLike<unknown> }).childNodes);
+      const nodes = Array.from((el as unknown as { childNodes: ArrayLike<OwnNode> }).childNodes);
       el.textContent = "";
       for (const block of blocks) {
         if (block.kind === "code") {
@@ -133,7 +150,8 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
         el.appendChild(text);
       }
       el.setAttribute(DONE, "");
-      sources.set(el, own);
+      sources.set(el, { nodes, text: source });
+      handBack(el);
     }
   };
   return watchDom(
@@ -142,7 +160,7 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
       // React resets the text as plain text nodes, which `added` never sees; a pref switch lands here too.
       settled: () => draw(Array.from(document.querySelectorAll(TEXT))),
       removed: () => {
-        for (const [el] of sources) if (!el.isConnected) sources.delete(el);
+        for (const [el] of sources) if (!el.isConnected) restore(el);
       },
     },
     () => {

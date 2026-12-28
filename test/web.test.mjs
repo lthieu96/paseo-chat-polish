@@ -118,9 +118,37 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           const mdDrawn = !!mdP.querySelector('code') && !mdOwn.isConnected;
           mdP.insertAdjacentHTML('beforeend', '<span data-token-source="/review">review</span>'); await wait(400);
           checks.userPillsLeftToPaseo = mdDrawn && mdP.firstChild === mdOwn && mdP.childNodes.length === 2 && !mdP.hasAttribute('data-cp-md');
-          unmd(); mdBox.remove(); await wait();
+          // The same late pill the way React puts it in: by the nodes it holds, which are out of the page while the message is drawn. It threw, and took the chat down.
+          const mdSettled = !capped; batches = 0;
+          const reactMessage = async (id, change) => {
+            const el = document.createElement('div'); el.setAttribute('data-message-text', 'true'); el.id = id;
+            const row = document.createElement('div'); row.setAttribute('data-testid', 'user-message'); row.appendChild(el);
+            const held = document.createTextNode('run \x60x\x60 then /review it'); el.appendChild(held); mdBox.appendChild(row); await wait(400);
+            const wasDrawn = !!el.querySelector('code') && !held.isConnected;
+            const pill = document.createElement('span'); pill.setAttribute('data-token-source', '/review'); pill.textContent = 'review';
+            let threw = false; try { change(el, held, pill); } catch { threw = true; }
+            await wait(400);
+            const settled = !capped; batches = 0;
+            return { el, ok: wasDrawn && !threw && settled };
+          };
+          const asPill = (el) => el.textContent === 'run \x60x\x60 then review it' && el.querySelectorAll('[data-token-source]').length === 1 && !el.querySelector('[data-cp-md-part]') && !el.hasAttribute('data-cp-md');
+          const text = (value) => document.createTextNode(value);
+          const removed = await reactMessage('mdR', (el, held, pill) => { el.insertBefore(text('run \x60x\x60 then '), held); el.insertBefore(pill, held); el.insertBefore(text(' it'), held); el.removeChild(held); });
+          checks.userLatePillInserted = removed.ok && asPill(removed.el);
+          const replaced = await reactMessage('mdS', (el, held, pill) => { el.removeChild(held); el.appendChild(text('run \x60x\x60 then ')); el.appendChild(pill); el.appendChild(text(' it')); });
+          checks.userLatePillReplaced = replaced.ok && asPill(replaced.el);
+          const reset = await reactMessage('mdU', (el, held, pill) => { el.textContent = ''; el.appendChild(text('run \x60x\x60 then ')); el.appendChild(pill); el.appendChild(text(' it')); });
+          checks.userLatePillAfterReset = reset.ok && asPill(reset.el);
+          // A change without a pill is drawn again, with the new words, also when React only writes to the text node it holds.
+          const wrote = await reactMessage('mdV', (el, held) => { held.nodeValue = 'now \x60y\x60'; mdBox.appendChild(document.createElement('div')); });
+          checks.userCodeFollowsHeldText = wrote.ok && wrote.el.querySelector('code')?.textContent === 'y' && wrote.el.textContent === 'now y';
+          const grown = await reactMessage('mdW', (el, held) => { el.appendChild(text(' and \x60z\x60')); });
+          checks.userCodeRedrawnAfterAppend = grown.ok && grown.el.querySelectorAll('code').length === 2;
+          unmd();
+          checks.userMessagesHandedBack = grown.el.childNodes.length === 2 && !Object.keys(grown.el).length && wrote.el.textContent === 'now \x60y\x60';
+          mdBox.remove(); await wait();
           // These checks mutate on purpose; they must not loop, and they don't count toward the settle budget checked later.
-          checks.userCodeRestored &&= !capped; batches = 0; released = 0;
+          checks.userCodeRestored &&= mdSettled && !capped; batches = 0; released = 0;
           // Beside an attachment Paseo's 240px cap counted the image too and cut the text bubble flat; the plugin clamps the text alone.
           const tall = document.createElement('section');
           tall.innerHTML = '<div data-testid="user-message" id="t14"><div><div><div id="t14clip" style="max-height:240px;overflow:hidden"><div><div style="height:160px"><div role="button"></div></div><div data-message-text="true" style="line-height:20px;font-size:14px;white-space:pre">' + Array(15).fill('long prompt').join('\\n') + '</div></div><div id="t14fade"></div></div><button>Show more</button></div></div></div>'
@@ -508,7 +536,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 65);
+    assert.equal(Object.keys(report.checks).length, 71);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });
