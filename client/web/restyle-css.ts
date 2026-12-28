@@ -237,6 +237,7 @@ ${MENU_PICKER}:has([data-testid="attachment-list"]) > div:first-child > div { pa
 /* Paseo pulls the toolbar 6px past both sides; keep it on the left (the + lines up with the text) but not the right, so Send sits as far from the edge as from the bottom. */
 [data-cp-part="composer"] > div:last-child { margin-right: 0 !important; }
 [data-testid="message-input-root"] textarea { field-sizing: content !important; height: auto !important; min-height: 21px !important; }
+[data-testid="message-input-root"] [data-prompt-editor] { min-height: 21px !important; padding-right: 0 !important; }
 [data-cp-part="input-extra"] { display: none !important; }
 /* The / popup: one card like the plugin's pickers, its rows chips. Rows are matched by their label: the list's 4px end padding is a
    cell too, and sized like a row it left a blank strip under the last command. That padding gives the card its 4px top and bottom,
@@ -488,6 +489,9 @@ ${([["tool-call-group", "steps"], ["turn-summary", "steps"], ["tool-call-badge",
 [data-testid="tool-call-badge"] > ${ROW_HEAD} > button > [data-cp-part="row-label"] [dir]:nth-child(2) { font-family: var(--cp-mono) !important; font-size: calc(var(--cp-code) + 1px) !important; }
 /* Same pitch as the plugin's rows (TIGHT in views.tsx): 36 between rows, 20 to the reply text on either side. */
 [data-testid="tool-call-group"] { margin-top: var(--cp-d-row-top) !important; margin-bottom: var(--cp-d-row-bottom) !important; }
+/* From Paseo 0.22.5 a plugin row in place of a step gets a step's gap (0, or 4px before text), not the 16px TIGHT is set against. Not the
+   last row or one with its turn's footer (Paseo leaves no gap there), nor one on an opened turn's rail. */
+[data-history-row-id^='["paseo-chat-polish",']:not(:last-child):not([data-cp-on-rail]) > div:only-child:not(:has(> [data-cp-indent])) { margin-bottom: 16px !important; }
 /* The open-file button Paseo adds on hover is taller than the label; keep it from growing the row. */
 [data-testid="tool-call-open-file"] { margin-top: -4px !important; margin-bottom: -4px !important; }
 /* Expanded rows read like the plugin's: no filled header, children behind a 1px rule, details in a sunken block. */
