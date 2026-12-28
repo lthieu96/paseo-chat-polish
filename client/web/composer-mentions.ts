@@ -11,7 +11,8 @@ import { mentionRank, type StashImage } from "../../shared/composer";
 import { attachmentRef, dropImageRef } from "../../shared/user-markdown";
 import { fileIcon } from "./file-chips";
 
-declare const document: WebDocument;
+declare const document: WebDocument & { createRange(): DomRange };
+declare function getSelection(): { rangeCount: number; getRangeAt(i: number): DomRange } | null;
 declare function setTimeout(cb: () => void, ms: number): number;
 declare function clearTimeout(id: number): void;
 declare const innerHeight: number;
@@ -20,7 +21,8 @@ declare const MutationObserver: new (cb: (records: Array<{ target: unknown }>) =
 declare const ResizeObserver: new (cb: () => void) => { observe(target: unknown): void; disconnect(): void };
 
 type El = DomElement & { prepend(el: DomElement): void; scrollIntoView(options: { block: "nearest" }): void };
-type Field = DomElement & { value: string; selectionStart: number | null; selectionEnd: number | null };
+type Field = DomElement & { contains(node: unknown): boolean; value: string; selectionStart: number | null; selectionEnd: number | null };
+type DomRange = { startContainer: unknown; startOffset: number; endContainer: unknown; endOffset: number; setStart(node: unknown, offset: number): void; setEnd(node: unknown, offset: number): void; cloneContents(): DomElement };
 type Files = { files?: ArrayLike<{ name: string; type: string }>; getData?(type: string): string };
 type Ev = { target: unknown; type?: string; dataTransfer?: Files | null; clipboardData?: Files | null; key?: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; isComposing?: boolean; isTrusted?: boolean; defaultPrevented?: boolean; preventDefault(): void; stopImmediatePropagation(): void };
 type Doc = { addEventListener(type: string, l: (e: Ev) => void, capture?: boolean): void; removeEventListener(type: string, l: (e: Ev) => void, capture?: boolean): void; body: DomElement };
@@ -29,7 +31,34 @@ export type MentionResults = { agents: PluginAttachmentItem[]; models: PluginAtt
 export type MentionPick<Composer> = { composer: Composer; sourceId: "agents" | "models"; item: PluginAttachmentItem; start: number; end: number };
 
 const ROOT = '[data-testid="message-input-root"]';
-const FIELD = `${ROOT} textarea`;
+// A textarea; from Paseo 0.22.5 a rich text editor: one paragraph per line, and file, command and skill pills.
+const FIELD = `${ROOT} :is(textarea, [data-prompt-editor])`;
+const fieldOf = (root: DomElement | null | undefined) => root?.querySelector(FIELD) as Field | null | undefined;
+
+// The editor's text as Paseo reads it: lines joined by "\n", a pill as the text it stands for. `pill` replaces each of a pill's characters.
+const lineText = (node: DomElement, pill?: string): string => {
+  if (!node.getAttribute) return node.textContent ?? "";
+  const source = node.getAttribute("data-token-source");
+  if (source !== null) return pill ? pill.repeat(source.length) : source;
+  return Array.from((node as unknown as { childNodes: ArrayLike<DomElement> }).childNodes, (child) => lineText(child, pill)).join("");
+};
+const editorText = (editor: DomElement, pill?: string) => Array.from(editor.children, (line) => lineText(line, pill)).join("\n");
+const isEditor = (field: DomElement) => !field.matches("textarea");
+const textOf = (field: Field) => (isEditor(field) ? editorText(field) : field.value);
+/** The prompt's text around the selection, pills as U+FFFC so a file's own "@" isn't read as one being typed; null without a selection in it. */
+function caretOf(field: Field): { text: string; start: number; end: number } | null {
+  if (!isEditor(field)) return field.selectionStart === null ? null : { text: field.value, start: field.selectionStart, end: field.selectionEnd ?? field.selectionStart };
+  const selection = getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (!range || !field.contains(range.startContainer) || !field.contains(range.endContainer)) return null;
+  const upTo = (node: unknown, offset: number) => {
+    const before = document.createRange();
+    before.setStart(field, 0);
+    before.setEnd(node, offset);
+    return editorText(before.cloneContents(), "\uFFFC").length;
+  };
+  return { text: editorText(field, "\uFFFC"), start: upTo(range.startContainer, range.startOffset), end: upTo(range.endContainer, range.endOffset) };
+}
 
 // Each composer's handle by its root element. Paseo's composers({ focused }) only covers running agents, so a hidden composer item
 // (ComposerBridge, in every composer, drafts included) registers the handle it gets from useComposer() here.
@@ -55,7 +84,7 @@ const PASEO_LOADING = '[data-testid="composer-autocomplete-loading"]';
 // Paseo fetches up to 50 files; with our agents and models that's a list to scroll.
 const SHOWN = 60;
 // "@" at the start or after a space, then the query up to the caret.
-const TOKEN = /(?:^|\s)@([^\s@]{0,40})$/;
+const TOKEN = /(?:^|\s)@([^\s@\uFFFC]{0,40})$/;
 
 // Lucide's messages-square for agents; a model shows its provider's icon.
 const AGENT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>';
@@ -301,9 +330,10 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
 
   const read = () => {
     if (!callbacks.on("mentions")) return token === undefined && dismissed === undefined ? undefined : hide();
-    if (!field || field.selectionStart !== field.selectionEnd || field.selectionStart == null) return hide();
-    const caret = field.selectionStart;
-    const match = TOKEN.exec(field.value.slice(0, caret));
+    const at = field && caretOf(field);
+    if (!at || at.start !== at.end) return hide();
+    const caret = at.start;
+    const match = TOKEN.exec(at.text.slice(0, caret));
     const query = match?.[1] ?? "";
     const next = { start: caret - query.length - 1, end: caret, query };
     if (match && next.start === dismissed) return;
@@ -363,7 +393,10 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
       e.stopImmediatePropagation();
       const mod = !!(e.metaKey || e.ctrlKey);
       const sends = e.key === "Enter" && !e.shiftKey && !e.altKey && mod === (readHostAppearance().sendShortcut === "mod-enter");
-      if (e.key === "Tab" || sends) e.preventDefault();
+      // Without its keydown the editor takes the browser's own line break for a bare Enter, which picks a file or sends.
+      const breaks = e.key === "Enter" && !sends && isEditor(target);
+      if (e.key === "Tab" || sends || breaks) e.preventDefault();
+      if (breaks) (composerOf(target) as { insertText(text: string): void } | undefined)?.insertText("\n");
       if (sends) Array.from(target.closest(ROOT)?.querySelectorAll('[role="button"]') ?? []).pop()?.click();
       return;
     }
@@ -384,7 +417,9 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
   };
   // Moving the caret out of the token (arrows, clicks) closes the rows.
   const onCaret = (e: Ev) => {
-    if ((e.target as DomElement | null)?.matches?.(FIELD) && ours.length) read();
+    // The editor applies some edits itself (Shift+Enter, a pill deleted), with no input event.
+    const target = (e.target as DomElement | null)?.closest?.(FIELD);
+    if (target && (ours.length || (token && isEditor(target)))) read();
   };
   // Paseo keeps its @ card open when the composer loses focus, so rows inside it stay too (else Paseo's own list would show through);
   // our own popup closes.
@@ -398,7 +433,7 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
     const data = e.type === "drop" ? e.dataTransfer : e.clipboardData;
     const root = rootNear(e.target as DomElement | null);
     const composer = root && (byRoot.get(root) as Composer | undefined);
-    const field = root?.querySelector("textarea") as Field | null | undefined;
+    const field = fieldOf(root);
     if (!data || !composer || !field) return;
     let images = imagePills(root!).length;
     // Each reference with whether Paseo surely attaches its file.
@@ -417,11 +452,12 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
       refs.push([attachmentRef({ name: file.name, image: image ? ++images : undefined }), image || e.type === "drop"]);
     }
     if (!refs.length) return;
-    const at = field.selectionStart ?? field.value.length;
+    const text = textOf(field);
+    const at = caretOf(field) ?? { text, start: text.length, end: text.length };
     // A space on either side, unless one is already there.
     const space = (char: string | undefined) => (char && !/\s/.test(char) ? " " : "");
-    const before = space(field.value[at - 1]);
-    const after = space(field.value[field.selectionEnd ?? at] ?? "x");
+    const before = space(at.text[at.start - 1]);
+    const after = space(at.text[at.end] ?? "x");
     // Runs after Paseo's own paste listener. Paseo 0.19 on the web attaches every pasted file and then cancels the paste; desktop and
     // older versions attach pasted images only.
     setTimeout(() => {
@@ -443,12 +479,13 @@ export function composerMentions<Composer>(callbacks: { on(feature: "mentions" |
     // Exactly one gone, from a composer still on screen: a removal, not a send clearing the tray or a tab closing.
     const gone = before.filter((id) => !now.includes(id));
     const composer = byRoot.get(root) as { setPrompt(text: string): void } | undefined;
-    const field = root.querySelector("textarea") as Field | null;
+    const field = fieldOf(root);
     if (gone.length !== 1 || now.length !== before.length - 1 || !root.isConnected || !composer || !field || !callbacks.on("fileRefs")) return;
     // The text on screen, not the handle's prompt: that is a snapshot from the last render, and after a send (a queued one too)
     // it still holds the sent text, which would come back.
-    const next = dropImageRef(field.value, before.indexOf(gone[0]) + 1);
-    if (next !== field.value) composer.setPrompt(next);
+    const text = textOf(field);
+    const next = dropImageRef(text, before.indexOf(gone[0]) + 1);
+    if (next !== text) composer.setPrompt(next);
   };
   const unwatch = watchDom(
     {
@@ -599,7 +636,7 @@ export async function removeComposerImages(node: unknown) {
 export async function addComposerImages(node: unknown, images: StashImage[]) {
   if (!images.length) return true;
   const root = rootOf(node);
-  const field = root?.querySelector("textarea");
+  const field = fieldOf(root);
   if (!root || !field) return false;
   const web = globalThis as Web;
   const transfer = new web.DataTransfer();

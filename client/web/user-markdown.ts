@@ -49,19 +49,21 @@ function refChip(el: DomElement, source: string, ref: UserRef) {
  * Draws fenced code blocks, inline code and attachment references in the user's own messages, which Paseo shows as plain text,
  * while `enabled()`.
  * Paseo's text element keeps its place (so rewind, copy, the timestamp, attachments and the clamps keep working); only its
- * children are swapped for formatted ones, and the source is kept to put back. Messages without code are left untouched.
+ * children are swapped for formatted ones, and its own are kept to put back. Messages without code are left untouched.
  * ponytail: Paseo renders the text as one string child of [data-message-text]; React overwrites it wholesale if the text
  * changes, which `settled` notices and redraws. Returns cleanup.
  */
 export function renderUserMarkdown(options: () => { code: boolean; refs: boolean }) {
-  const sources = new Map<DomElement, string>();
+  // Paseo's own text nodes of each drawn message, put back as they were: React still holds them.
+  const sources = new Map<DomElement, unknown[]>();
   let style: DomElement | undefined;
   const restore = (el: DomElement) => {
-    const source = sources.get(el);
+    const own = sources.get(el);
     sources.delete(el);
-    if (source === undefined || !el.hasAttribute(DONE)) return;
+    if (!own || !el.hasAttribute(DONE)) return;
     el.removeAttribute(DONE);
-    el.textContent = source;
+    for (const part of Array.from(el.querySelectorAll(":scope > [data-cp-md-part]"))) part.remove();
+    (el as unknown as { prepend(...nodes: unknown[]): void }).prepend(...own);
   };
   const release = () => {
     for (const el of [...sources.keys()]) restore(el);
@@ -79,6 +81,12 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
     }
     for (const [el] of sources) if (!el.isConnected) sources.delete(el);
     for (const el of els) {
+      // From Paseo 0.22.5 files, commands and skills in a sent prompt are pills React keeps updating, and they can come after we drew.
+      // shortcut: such a message stays as Paseo draws it, code included; draw around the pills if that is missed.
+      if (el.querySelector("[data-token-source]")) {
+        restore(el);
+        continue;
+      }
       // Still ours: drawn, and React hasn't replaced the children since.
       if (el.hasAttribute(DONE) && el.querySelector(":scope > [data-cp-md-part]")) continue;
       const source = el.textContent ?? "";
@@ -93,6 +101,7 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
         style.textContent = CSS;
         document.head.appendChild(style);
       }
+      const own = Array.from((el as unknown as { childNodes: ArrayLike<unknown> }).childNodes);
       el.textContent = "";
       for (const block of blocks) {
         if (block.kind === "code") {
@@ -124,7 +133,7 @@ export function renderUserMarkdown(options: () => { code: boolean; refs: boolean
         el.appendChild(text);
       }
       el.setAttribute(DONE, "");
-      sources.set(el, source);
+      sources.set(el, own);
     }
   };
   return watchDom(

@@ -112,6 +112,12 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           mdA.textContent = fence; mdOn = true; mdBox.appendChild(document.createElement('div')); await wait(400);
           mdOn = false; mdBox.appendChild(document.createElement('div')); await wait(400);
           checks.userCodeRestored = mdA.textContent === fence && mdA.childElementCount === 0 && !mdA.hasAttribute('data-cp-md');
+          // Paseo 0.22.5 draws files, commands and skills in a sent prompt as pills, some only once the agent's commands are known: the message
+          // goes back to the text node React holds, and stays Paseo's.
+          mdOn = true; const mdP = mdBox.querySelector('#mdB'); mdP.textContent = 'run \x60x\x60 '; const mdOwn = mdP.firstChild; await wait(400);
+          const mdDrawn = !!mdP.querySelector('code') && !mdOwn.isConnected;
+          mdP.insertAdjacentHTML('beforeend', '<span data-token-source="/review">review</span>'); await wait(400);
+          checks.userPillsLeftToPaseo = mdDrawn && mdP.firstChild === mdOwn && mdP.childNodes.length === 2 && !mdP.hasAttribute('data-cp-md');
           unmd(); mdBox.remove(); await wait();
           // These checks mutate on purpose; they must not loop, and they don't count toward the settle budget checked later.
           checks.userCodeRestored &&= !capped; batches = 0; released = 0;
@@ -160,6 +166,28 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           const openedTagged = summary.hasAttribute('data-cp-open') && getComputedStyle(summary.firstElementChild).opacity === '1';
           summary.querySelector('[style]').style.transform = 'rotate(0deg)'; await wait();
           checks.turnSummaryOpen = openedTagged && !summary.hasAttribute('data-cp-open');
+          // From Paseo 0.22.5 the open chevron is one that points down.
+          const right = summary.querySelector('svg').innerHTML; summary.querySelector('svg').innerHTML = '<path d="m6 9 6 6 6-6"></path>';
+          summary.querySelector('svg').replaceWith(summary.querySelector('svg').cloneNode(true)); await wait();
+          checks.turnSummaryOpenDown = summary.hasAttribute('data-cp-open');
+          summary.querySelector('svg').innerHTML = right; summary.querySelector('svg').replaceWith(summary.querySelector('svg').cloneNode(true)); await wait();
+          checks.turnSummaryOpenDown &&= !summary.hasAttribute('data-cp-open');
+          // Paseo 0.22.5's gap for a plugin row in place of a step is brought back to 16px, but not on a rail, beside a footer or on the last row.
+          const stepRows = document.createElement('section');
+          const step = (inside, after = '') => '<div data-history-row-id="[&quot;paseo-chat-polish&quot;,&quot;x&quot;]"><div style="margin-bottom: 4px">' + inside + '</div>' + after + '</div>';
+          const own = '<div style="display: contents;"><div>step</div></div>';
+          stepRows.innerHTML = step(own) + step('<div>' + own + '</div>') + step(own, '<div data-testid="turn-footer"></div>') + step(own);
+          document.body.appendChild(stepRows); await wait();
+          checks.stepGaps = [...stepRows.children].map((row) => getComputedStyle(row.firstElementChild).marginBottom).join() === '16px,4px,4px,4px';
+          stepRows.remove(); await wait();
+          // Paseo 0.22.5's rich text input sits one box deeper than the textarea did.
+          const rich = document.createElement('div'); rich.dataset.testid = 'message-input-root';
+          rich.innerHTML = '<div><div><div><div style="display: contents;"><div><div data-prompt-editor style="min-height: 46px"></div></div></div><div>hint</div></div></div><div><button></button></div></div>';
+          document.body.appendChild(rich); await wait();
+          const richBox = rich.firstElementChild, richRow = richBox.firstElementChild.firstElementChild;
+          checks.richTagged = richBox.dataset.cpPart === 'composer' && richRow.dataset.cpPart === 'input-row' && getComputedStyle(richRow.lastElementChild).display === 'none'
+            && getComputedStyle(rich.querySelector('[data-prompt-editor]')).minHeight === '21px';
+          rich.remove(); await wait();
           checks.turnRails = document.getElementById('tail').dataset.cpIndent === 'tail' && ['rail', 'railView'].every((id) => document.getElementById(id).dataset.cpIndent === '')
             && document.getElementById('railView').hasAttribute('data-cp-indent-end') && !document.getElementById('rail').hasAttribute('data-cp-indent-end') && !turn.querySelector('#view[data-cp-indent], #wrap[data-cp-indent], #ts[data-cp-indent]');
           // Rows that mounted with the list don't animate; rows of a summary opened in place do, and so does a body opened in a row on screen.
@@ -394,6 +422,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           composerRoot.innerHTML = '<div id="tray"></div><textarea></textarea>'; document.body.appendChild(composerRoot);
           const area = composerRoot.querySelector('textarea'); const tray = composerRoot.querySelector('#tray');
           const mentions = load('web/composer-mentions');
+          load('shared/composer').mentionRank = () => 0; // needs the plugin SDK, so it isn't among the sources
           const unmention = mentions.composerMentions({ on: () => true, search: async () => ({}), pick() {}, stash() {} });
           const unbridge = mentions.bridgeComposer(area, { setPrompt: (text) => { area.value = text; } });
           const drawChips = (keys, folded) => {
@@ -418,6 +447,26 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           drawChips(['image:a', 'image:c', 'file:d'], true); await wait();
           checks.foldedRemovalRenumbers = area.value === '[#1 a.png] [#2 c.png]';
           await mentions.removeComposerImages(area);
+          // Paseo 0.22.5's rich text input: a paragraph per line, and pills that stand for their source text.
+          const editor = document.createElement('div'); editor.contentEditable = 'true'; editor.setAttribute('data-prompt-editor', '');
+          editor.innerHTML = '<p>one</p><p><span data-token-source="@&quot;a b.ts&quot;" contenteditable="false">b.ts</span> [#1 a.png] [#2 b.png] @lu</p>';
+          const richRoot = document.createElement('div'); richRoot.dataset.testid = 'message-input-root';
+          richRoot.innerHTML = '<div id="host"></div><div id="richTray"></div>';
+          richRoot.querySelector('#host').appendChild(editor); document.body.appendChild(richRoot); await wait();
+          const richText = 'one\\n@"a b.ts" [#1 a.png] [#2 b.png] @lu'; let prompt = richText; const asked = []; let picked;
+          const unrich = mentions.composerMentions({ on: () => true, search: async (query) => (asked.push(query), { agents: [{ id: 'l', title: 'Luna' }], models: [] }), pick: (pick) => (picked = pick), stash() {} });
+          const unbridgeRich = mentions.bridgeComposer(editor, { setPrompt: (text) => { prompt = text; } });
+          const caret = (node, at) => { getSelection().collapse(node, at); editor.dispatchEvent(new InputEvent('input', { bubbles: true })); };
+          editor.focus(); caret(editor.lastElementChild.lastChild, editor.lastElementChild.lastChild.length); await wait(300);
+          editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+          caret(editor.lastElementChild, 1); await wait(300);
+          checks.richMention = asked.join() === 'lu' && picked?.item.id === 'l' && richText.slice(picked.start, picked.end) === '@lu' && picked.end === richText.length;
+          const richPills = (n) => { document.getElementById('richTray').innerHTML = Array(n).fill('<div data-testid="attachment-line"><div data-testid="composer-image-attachment-pill"></div></div>').join(''); };
+          richPills(2); await wait(); document.getElementById('richTray').firstElementChild.remove(); await wait();
+          checks.richRefsRenumbered = prompt === 'one\\n@"a b.ts" [#1 b.png] @lu';
+          let pastedFiles = 0; editor.addEventListener('paste', (e) => { pastedFiles = e.clipboardData.files.length; richPills(1 + pastedFiles); });
+          checks.richImagesAdded = (await mentions.addComposerImages(editor, [{ name: 'a.png', type: 'image/png', data: btoa('x') }])) && pastedFiles === 1;
+          unbridgeRich(); unrich(); richRoot.remove(); await wait();
           checks.foldedImagesRemoved = mentions.composerImageCount(area) === 0 && tray.querySelectorAll('[role="button"]').length === 2;
           // The provider rail lists what Paseo's own rail offers, even a provider the snapshot lacks, and a refresh keeps its buttons, so a press under way isn't lost.
           const picker = load('web/model-picker');
@@ -459,7 +508,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 58);
+    assert.equal(Object.keys(report.checks).length, 65);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });
