@@ -23,6 +23,8 @@ const CLAMP_CSS = `
 :root[data-cp-lang="zh"] [${CLAMP}="open"]::after { content: "收起"; }
 :root[data-cp-lang="ko"] [${CLAMP}]::after { content: "메시지 전체 보기"; }
 :root[data-cp-lang="ko"] [${CLAMP}="open"]::after { content: "접기"; }
+:root[data-cp-lang="ru"] [${CLAMP}]::after { content: "Показать целиком"; }
+:root[data-cp-lang="ru"] [${CLAMP}="open"]::after { content: "Свернуть"; }
 `;
 
 /**

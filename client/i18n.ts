@@ -7,11 +7,12 @@ type LocaleSource = { readonly locale: string; subscribe?(listener: () => void):
 let source: LocaleSource | undefined;
 const listeners = new Set<() => void>();
 
-/** The plugin's language for a Paseo locale: Chinese for any zh-*, Korean for any ko-*, English for everything else. */
+/** Match Paseo's language across regions and fall back to English for unsupported locales. */
 export function languageFor(locale: string | undefined): Language {
   const tag = locale?.toLowerCase();
   if (tag?.startsWith("zh")) return "zh";
   if (tag?.startsWith("ko")) return "ko";
+  if (tag === "ru" || tag?.startsWith("ru-")) return "ru";
   return "en";
 }
 

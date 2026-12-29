@@ -236,8 +236,8 @@ export function stepSummary(items: readonly Item[], changesOf: (item: Item) => r
     parts.length > 2
       ? `${parts.slice(0, -1).join(translate(lang, "summary.comma"))}${translate(lang, "summary.andList")}${parts.at(-1)}`
       : parts.join(translate(lang, "summary.and"));
-  // English sentences start with a capital; Chinese and Korean have no case.
-  return lang === "en" ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  // Capitalize only the first part. Characters without case and leading counts stay as they are.
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // The live state: every open agent's list, and where each step sits.
