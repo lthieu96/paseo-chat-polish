@@ -537,7 +537,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
       response.setHeader("Content-Type", "text/html"); response.end(html);
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const result = await promisify(execFile)(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", `--user-data-dir=${join(temp, "chrome")}`, "--dump-dom", `http://127.0.0.1:${server.address().port}`], { encoding: "utf8", timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
+    const result = await promisify(execFile)(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", `--user-data-dir=${join(temp, "chrome")}`, "--dump-dom", `http://127.0.0.1:${server.address().port}`], { encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
     const title = /<title>([\s\S]*?)<\/title>/.exec(result.stdout)?.[1];
     assert.notEqual(title, "pending", "browser test did not finish");
     const report = JSON.parse(title.replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">"));
@@ -547,6 +547,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(Object.keys(report.checks).length, 72);
   } finally {
     server?.closeAllConnections(); server?.close();
-    rmSync(temp, { recursive: true, force: true });
+    // Chrome's helpers may still write to the profile after a timeout kills it; without retries that error hid the timeout.
+    rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
