@@ -311,6 +311,14 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           load('web/window').tagWindow([deck]);
           const winPane = document.getElementById('winPane');
           checks.floatingPanel = winPane.getAttribute('data-cp-win') === 'panel' && !winPane.hasAttribute('data-cp-win-bg') && !document.getElementById('winWrap').hasAttribute('data-cp-win');
+          // Paseo 0.23 draws an opening workspace's header in a slot above the body, then moves it into the pane: the frame goes on the column, then the pane, and none stays behind.
+          deck.innerHTML = '<div data-testid="workspace-deck-entry-x"><div><div id="winCol"><div><div><div data-testid="composer-dock-header"><div style="border-bottom: 1px solid red">Header</div></div></div></div><div><div id="winLate"><div id="winMain"><div>Chat</div></div></div></div></div></div></div>';
+          load('web/window').tagWindow([deck]);
+          const panels = () => Array.from(deck.querySelectorAll('[data-cp-win="panel"]')).map((el) => el.id).join();
+          const opening = panels(), header = deck.querySelector('[data-testid="composer-dock-header"]');
+          document.getElementById('winMain').prepend(header);
+          load('web/window').tagWindow([header]);
+          checks.floatingOpeningWorkspace = opening === 'winCol' && panels() === 'winLate';
           // The Explorer toggle's desktop titlebar slot (absolute, pointer-events none) is tagged; the plain toggle inside an open Explorer is not.
           const toggles = document.createElement('div');
           toggles.innerHTML = '<div id="tbSlot" style="position:absolute;pointer-events:none;top:0;right:4px;height:40px"><button data-testid="workspace-explorer-toggle">x</button></div><div id="tbOpen"><button data-testid="workspace-explorer-toggle">x</button></div>';
@@ -536,7 +544,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 71);
+    assert.equal(Object.keys(report.checks).length, 72);
   } finally {
     server?.closeAllConnections(); server?.close();
     rmSync(temp, { recursive: true, force: true });

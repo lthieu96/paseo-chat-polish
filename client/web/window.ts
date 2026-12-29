@@ -70,6 +70,17 @@ function findRow(panel: DomElement) {
   return row;
 }
 
+/** The main area a header sits on: its parent, or on a workspace the pane above that (Paseo 0.16 wraps the header and tab row). */
+function panelOf(header: DomElement) {
+  const deck = header.closest(DECK);
+  if (!deck) return header.parentElement;
+  // While a workspace opens, Paseo 0.23 draws the header in a slot of its own above the body, then moves it into the pane. Framing the
+  // slot left an empty frame there that pushed the pane down, so take the column that holds both.
+  let el = header.parentElement;
+  while (el && el !== deck && el.children.length === 1) el = el.parentElement;
+  return el && el !== deck && el !== header.parentElement ? el : header.parentElement?.parentElement;
+}
+
 function setRow(panel: DomElement, row: DomElement | null) {
   const old = (panel.closest(DECK) ?? panel.parentElement?.parentElement)?.querySelector(`[${WIN}="row"]`);
   if (old && old !== row) old.removeAttribute(WIN);
@@ -157,8 +168,7 @@ function tagChrome(roots: DomElement[], style: string) {
         writes.push(() => (set(row, WIN, "header"), empty ? row.setAttribute("data-cp-empty", "") : row.removeAttribute("data-cp-empty")));
         break;
       }
-    // On a workspace, Paseo 0.16 wraps the header and tab row in a measuring view (AdaptiveWorkspaceChrome); the pane is above it.
-    const panel = header.closest(DECK) ? header.parentElement?.parentElement : header.parentElement;
+    const panel = panelOf(header);
     if (!panel) continue;
     // Floating shows the window color around the panel, so the shell layers that paint behind it are tagged too.
     if (style === "floating" && !walked.has(panel)) {
