@@ -18,7 +18,9 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   // Tagged only where that nesting is found, so older layouts keep theirs.
   ['[data-testid="sidebar-footer"]', (el) => clipAt(el, 3), "left-clip"],
   ['[data-testid="sidebar-footer"]', (el) => clipAt(el, 4), "left-clip"],
-  ['[data-testid="sidebar-footer"]', (el) => (clipAt(el, 3) ? up(el, 5) : null), "left-col"],
+  // Paseo 0.22 nests them one deeper, and names the column.
+  ['[data-testid="sidebar-footer"]', (el) => clipAt(el, 5), "left-clip"],
+  ['[data-testid="sidebar-footer"]', (el) => el.closest('[data-testid="leading-region-slot"]') ?? (clipAt(el, 3) ? up(el, 5) : null), "left-col"],
   // The block of New workspace, History, Search… with the rule under it (Paseo 0.20 draws them as labelled rows).
   ['[data-testid="sidebar-global-new-workspace"]', (el) => (el.textContent?.trim() ? el.parentElement?.parentElement?.parentElement : null), "nav"],
   // Paseo 0.21 moves Search and New workspace into the sidebar's top bar as icon buttons, on the window buttons' line.
@@ -234,7 +236,8 @@ const TREE_NAMES = ['[data-testid^="diff-tree-file-"][data-testid$="-name"]', '[
 const ROW_HEIGHTS = ['[data-testid^="diff-tree-file-"][data-testid$="-toggle"]', '[data-testid^="diff-folder-"][data-testid$="-toggle"]', '[data-testid^="file-explorer-row-"][tabindex]:not([data-testid*="-context-menu"])', '[data-testid^="file-filter-row-"][tabindex]'];
 const LEFT_HANDLE = '[data-testid="left-sidebar-resize-handle"]';
 const EXPLORER_HANDLE = '[data-testid="workspace-explorer-sidebar-resize-handle"]';
-const EXPLORER_HIT = `${EXPLORER_HANDLE} > [role="separator"]`;
+// Paseo 0.23 made the handle itself the hit area (it was a 1px line around one) and draws the line as an element of its own (dock-divider-*).
+const EXPLORER_HIT = `:is(${EXPLORER_HANDLE} > [role="separator"], ${EXPLORER_HANDLE}[role="separator"])`;
 const EXPLORER_HIGHLIGHT = '[data-testid="workspace-explorer-sidebar-resize-handle-highlight"]';
 
 export const WINDOW_CSS = `
@@ -318,8 +321,8 @@ ${W} [data-cp-fs="M"] { --cp-fs: var(--colors-status-warning); }
 ${W} [data-cp-fs="D"] { --cp-fs: var(--colors-status-danger); }
 
 /* No vertical lines between the sidebars and the main area. Light flat themes keep one hairline, since their background step is faint. */
-${W} ${EXPLORER_HANDLE} { background-color: transparent !important; }
-${FLAT}${LIGHT} ${EXPLORER_HANDLE} { background-color: var(--colors-border) !important; }
+${each(W, [EXPLORER_HANDLE, '[data-testid="dock-divider-left"]', '[data-testid="dock-divider-right"]'])} { background-color: transparent !important; }
+${each(FLAT + LIGHT, [`${EXPLORER_HANDLE}:not([role])`, '[data-testid="dock-divider-left"]'])} { background-color: var(--colors-border) !important; }
 
 /* Floating: the main area (header, tabs, chat) is a panel inset from the window, which takes the sidebar's color. The right inset sits
    on the row of panel and Explorer, and the gap to the Explorer inside the Explorer: its resize handle is clipped to the Explorer's
@@ -344,10 +347,13 @@ ${FLOAT} [data-testid="sidebar-nav-scroll"] { margin-top: var(--cp-w-btn-shift, 
    hover or while dragging. The Explorer's is Paseo's own highlight (3px, on hover and drag), thinned and moved into the gap. */
 ${W} ${LEFT_HANDLE}::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background-color: var(--colors-accent); opacity: 0; transition: opacity 150ms ease-out; pointer-events: none; }
 ${W} ${LEFT_HANDLE}:is(:hover, :active)::after { opacity: 1; }
+${FLAT} ${LEFT_HANDLE}::after { left: auto; right: 0; }
+/* Paseo's own gray line beside it. */
+${W} [data-testid="left-sidebar-resize-handle-highlight"] { display: none !important; }
 ${W} [${WIN}="left-wrap"], ${W} [${WIN}="left-col"] { z-index: 1 !important; }/* The sidebar unmounts when closed and slides out to the window's left edge, so nothing spills where these stop clipping. */
 ${W} [${WIN}="left-clip"] { overflow: visible !important; }
 ${FLOAT} ${LEFT_HANDLE} { right: -9px !important; width: 10px !important; }
-${W} ${EXPLORER_HIGHLIGHT} { width: 2px !important; left: 0 !important; }
+${W} ${EXPLORER_HIGHLIGHT} { width: 2px !important; left: 0 !important; background-color: var(--colors-accent) !important; }
 ${FLOAT} ${EXPLORER_HIT} { left: 0 !important; width: 8px !important; }
 ${FLOAT} ${EXPLORER_HIGHLIGHT} { left: 3px !important; }
 @media (prefers-reduced-motion: reduce) { ${W} ${LEFT_HANDLE}::after { transition: none; } }
