@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import sharp from "sharp";
 import { readImageFile } from "../server/image.ts";
-import { clearImageCache, loadImage } from "../client/images.ts";
+import { clearImageCache, loadImage, pixels } from "../client/images.ts";
 
 test("image RPC sends a small preview and retains the original for the lightbox", async () => {
   const temp = await mkdtemp(join(tmpdir(), "chat-polish-image-test-"));
@@ -106,4 +106,15 @@ test("file: URLs and paths are read through the server; http, data and blob URLs
     assert.equal(await loadImage(direct, "thumbnail", read), direct);
   }
   assert.equal(asked.length, 3);
+});
+
+test("pixels: read from a PNG's or JPEG's header, wherever the JPEG keeps it; unknown for anything else", async () => {
+  const image = sharp({ create: { width: 1440, height: 5000, channels: 3, background: "#369" } });
+  const url = async (type, picture) => `data:image/${type};base64,${(await picture.toBuffer()).toString("base64")}`;
+  assert.equal(pixels(await url("png", image.clone().png())), 1440 * 5000);
+  assert.equal(pixels(await url("jpeg", image.clone().jpeg())), 1440 * 5000);
+  // A progressive JPEG has another frame marker, and Exif data puts the header later in the file.
+  assert.equal(pixels(await url("jpeg", image.clone().withExif({ IFD0: { Copyright: "x".repeat(9000) } }).jpeg({ progressive: true }))), 1440 * 5000);
+  assert.equal(pixels(await url("webp", image.clone().webp())), undefined);
+  for (const other of ["data:,", "data:image/png;base64,", "data:image/png;base64,%%%", "data:image/jpeg;base64,/9j/", "data:image/jpeg;base64,/9j/4AAA", "https://example.com/a.png"]) assert.equal(pixels(other), undefined, other);
 });

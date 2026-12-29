@@ -6,7 +6,7 @@ import { AccessibilityInfo, Animated, Easing, Image, LayoutAnimation, Modal, Pla
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
 import type { z } from "zod";
 import { readImage } from "../shared/image";
-import { loadImage } from "./images";
+import { loadImage, pixels } from "./images";
 import type { Recap } from "../shared/recap";
 import type { IconKind } from "../shared/timeline";
 import { imageData, todoData, toolData, type imagesSchema, type noticeSchema, type planSchema, type replySchema, type stepsSchema, type thoughtSchema, type todoSchema, type ToolData, type Tone } from "./model";
@@ -1044,10 +1044,17 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: st
   const [top, setTop] = useState(56);
   const many = images.length > 1;
   const go = useCallback((step: number) => (setZoomed(false), onIndex((index + step + images.length) % images.length)), [index, images.length, onIndex]);
+  // Android draws a data: URL but its getSize rejects one: there the image reports its size once it has loaded (onLoad below).
+  const measuredOnLoad = Platform.OS === "android" && !!uri?.startsWith("data:");
+  // Android also draws a large image at half its size or less (1080 × 2400 as 540 × 1200), which blurs a zoomed screenshot. Told not to,
+  // it refuses one that doesn't fit its memory and some versions crash the app, so only for an image of a known, moderate size, and
+  // Android's way after all where the phone refuses it.
+  const [refused, setRefused] = useState<string>();
+  const whole = useMemo(() => measuredOnLoad && uri !== refused && (pixels(uri!) ?? Infinity) <= 4096 * 4096, [measuredOnLoad, uri, refused]);
   // The previous size stays until the next image is measured, so the frame doesn't collapse between images.
   useEffect(() => {
-    if (uri) Image.getSize(uri, (w, h) => setNatural({ w, h }), () => setNatural(undefined));
-  }, [uri]);
+    if (uri && !measuredOnLoad) Image.getSize(uri, (w, h) => setNatural({ w, h }), () => setNatural(undefined));
+  }, [uri, measuredOnLoad]);
   useEffect(() => {
     const target = Platform.OS === "web" ? (globalThis as unknown as KeyTarget) : undefined;
     if (!target) return;
@@ -1076,7 +1083,8 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: st
         <Text style={[chrome, { fontWeight: "500", flexShrink: 1 }]} numberOfLines={1}>
           {image.alt || t("chat.image")}
         </Text>
-        {natural ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${natural.w} × ${natural.h}`}</Text> : null}
+        {/* Not where Android may have drawn it smaller than it is. */}
+        {natural && whole === measuredOnLoad ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${natural.w} × ${natural.h}`}</Text> : null}
         {many ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${index + 1} / ${images.length}`}</Text> : null}
       </View>
       {natural && fit < 1 && !PHONE_APP ? <Text style={[chrome, { fontSize: 12, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${Math.round(scale * 100)}%`}</Text> : null}
@@ -1087,7 +1095,14 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Array<{ alt: st
   const picture = uri ? (
     <Pressable accessibilityRole="imagebutton" accessibilityLabel={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} style={{ cursor: zoomed ? "zoom-out" : "zoom-in" } as object}>
       {/* Dimmed while it's still the previous image and the next one loads. */}
-      <Image source={{ uri }} style={[shown, { borderRadius: 6, opacity: stale ? 0.45 : 1 }]} resizeMode="contain" />
+      <Image
+        source={{ uri }}
+        style={[shown, { borderRadius: 6, opacity: stale ? 0.45 : 1 }]}
+        resizeMode="contain"
+        resizeMethod={whole ? "none" : undefined}
+        onLoad={measuredOnLoad ? ({ nativeEvent: { source } }) => setNatural({ w: source.width, h: source.height }) : undefined}
+        onError={measuredOnLoad ? () => (whole ? setRefused(uri) : setNatural(undefined)) : undefined}
+      />
     </Pressable>
   ) : (
     <View pointerEvents="none" style={[shown, { alignItems: "center", justifyContent: "center", gap: 8 }]}>
