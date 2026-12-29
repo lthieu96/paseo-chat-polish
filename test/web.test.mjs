@@ -303,6 +303,14 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           checks.fileRowsStayCompact = fileFixture.firstElementChild.getBoundingClientRect().height === 26;
           checks.fileContextMenuKeepsHeight = fileFixture.querySelector('[data-menu-surface]').getBoundingClientRect().height === 52;
           checks.fileContextMenuBackdropKeepsHeight = fileFixture.lastElementChild.getBoundingClientRect().height === 80;
+          // Paseo 0.23 draws the line beside each sidebar as its own element, and since 0.22 clips the sidebar one box deeper, which cut the handle off the floating gap.
+          document.documentElement.setAttribute('data-cp-rt-window', 'floating');
+          const dock = document.createElement('div');
+          dock.innerHTML = '<div data-testid="leading-region-slot"><div style="overflow:hidden"><div style="overflow:hidden"><div><div><div><div data-testid="sidebar-footer"></div></div><div data-testid="dock-divider-right" style="background:red"></div><div data-testid="left-sidebar-resize-handle"></div></div></div></div></div></div><div data-testid="dock-divider-left" style="background:red"></div>';
+          document.body.appendChild(dock); await wait();
+          checks.noDockDividers = [...dock.querySelectorAll('[data-testid^="dock-divider"]')].every((el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)');
+          checks.sidebarHandleUnclipped = [...dock.querySelectorAll('[style="overflow:hidden"]')].every((el) => getComputedStyle(el).overflow === 'visible') && dock.firstElementChild.getAttribute('data-cp-win') === 'left-col';
+          dock.remove();
           fileFixture.remove(); document.documentElement.removeAttribute('data-cp-rt-window'); await wait();
           // Floating frames a workspace's pane, the header's grandparent from Paseo 0.16, and clears the frame an older copy left on the header's wrapper.
           const deck = document.createElement('div');
@@ -544,7 +552,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 72);
+    assert.equal(Object.keys(report.checks).length, 74);
   } finally {
     server?.closeAllConnections(); server?.close();
     // Chrome's helpers may still write to the profile after a timeout kills it; without retries that error hid the timeout.
