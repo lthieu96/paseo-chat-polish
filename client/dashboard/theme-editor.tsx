@@ -135,7 +135,7 @@ function TypographySection({ theme, typo, setTypo }: { theme: PluginTheme; typo:
   // Hundredths of an em, shown as a percent of the font size.
   const tracking = (key: "uiTracking" | "codeTracking") => (
     <View style={cell}>
-      <Text style={[s.small, { fontSize: 12 }]} numberOfLines={1}>
+      <Text style={[s.small, { fontSize: 12 }]} numberOfLines={2}>
         {t("themeEditor.letterSpacing")}
       </Text>
       <Stepper theme={theme} value={typo[key]} label={t("themeEditor.letterSpacing")} min={-5} max={10} step={0.5} decimals={1} format={(v) => (v > 0 ? `+${v}%` : `${v}%`)} onChange={(v) => setTypo({ ...typo, [key]: v })} />
@@ -151,7 +151,7 @@ function TypographySection({ theme, typo, setTypo }: { theme: PluginTheme; typo:
       {box(sample)}
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
         {font}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{sizes}</View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}>{sizes}</View>
       </View>
     </View>
   );

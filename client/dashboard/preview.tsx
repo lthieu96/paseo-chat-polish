@@ -128,10 +128,10 @@ export function PreviewHead({ theme, layout, viewport, setViewport, hint, mode }
   const s = useStyles(theme);
   const t = useT();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
       <Text style={[s.title, { fontSize: 13 }]}>{t("preview.head")}</Text>
       <Badge theme={theme} label={t("preview.live")} tone={theme.colors.statusSuccess} />
-      <Text style={[s.small, { flex: 1, fontSize: 12 }]} numberOfLines={1}>
+      <Text style={[s.small, { flexGrow: 1, fontSize: 12 }]}>
         {hint ?? t("preview.hint.settings")}
       </Text>
       {mode ? (

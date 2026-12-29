@@ -59,7 +59,7 @@ export function Segmented<T extends string>({ theme, value, options, onChange }:
             accessibilityState={{ selected: on }}
             accessibilityLabel={label ?? icon}
             onPress={() => onChange(v)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: on ? c.surface1 : undefined }}
+            style={{ flexDirection: "row", flexShrink: 1, justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: on ? c.surface1 : undefined }}
           >
             {icon ? <Icon name={icon} size={13} color={on ? c.foreground : c.foregroundMuted} /> : null}
             {label ? <Text style={[s.small, { fontSize: 12, color: on ? c.foreground : c.foregroundMuted }]}>{label}</Text> : null}

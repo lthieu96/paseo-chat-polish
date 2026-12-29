@@ -441,7 +441,7 @@ export function PrefsEditor({ theme, page, prefs, onChange }: { theme: PluginThe
               return (
                 <Pressable key={id} accessibilityRole="radio" accessibilityLabel={text} accessibilityState={{ checked: on }} onPress={() => onChange({ ...prefs, richText: { ...prefs.richText, [k]: id } })} style={{ flex: 1, gap: 6 }}>
                   <View style={{ height: 52, paddingHorizontal: 10, justifyContent: "center", alignItems: "flex-start", borderRadius: 8, backgroundColor: c.surface0, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : ruleColor(c) }}>{RICH_DRAWINGS[k][j]!(c)}</View>
-                  <Text style={[s.small, { fontSize: 12, color: on ? c.foreground : c.foregroundMuted, fontWeight: on ? "500" : "400" }]} numberOfLines={1}>
+                  <Text style={[s.small, { fontSize: 12, color: on ? c.foreground : c.foregroundMuted, fontWeight: on ? "500" : "400" }]} numberOfLines={2}>
                     {text}
                   </Text>
                 </Pressable>
