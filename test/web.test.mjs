@@ -529,6 +529,16 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
           const modeSheet = document.createElement('div'); modeSheet.innerHTML = '<div data-testid="agent-controls-settings-list"><div><div data-testid="mode-control"></div></div></div><div data-testid="mode-control"></div>';
           const { CHIP } = load('web/selectors');
           checks.modeListIsNoChip = modeSheet.querySelectorAll(CHIP).length === 1 && modeSheet.lastElementChild.matches(CHIP);
+          // File chips stay trimmed to cap height even when the surrounding paragraph has a fixed pixel line-height (nativeStyle: "paseo").
+          const unfiles = web.fileChips();
+          const chipHost = document.createElement('div'); chipHost.dataset.testid = 'assistant-message';
+          chipHost.innerHTML = '<p style="font-size:15px;line-height:26px"><a id="chipA" href="#">evidence-report.md</a></p>';
+          document.body.appendChild(chipHost); await wait();
+          const chipA = document.getElementById('chipA');
+          const chipBox = chipA.getBoundingClientRect();
+          const chipBeforeH = parseFloat(getComputedStyle(chipA, '::before').height);
+          checks.fileChipIgnoresParentLineHeight = chipA.dataset.cpFile === 'evidence-report.md' && getComputedStyle(chipA).lineHeight === '0px' && Math.abs(chipBox.height - (chipBeforeH + 6)) < 1;
+          unfiles(); chipHost.remove(); await wait();
           unbridge(); unmention(); composerRoot.remove();
           document.title = JSON.stringify({ checks, errors });
         })().catch((error) => { document.title = JSON.stringify({ error: error.stack, checks }); }).finally(() => fetch('/done'));
@@ -542,7 +552,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
       const [mermaidPart, ...appPart] = bundle.split("\n");
       if (request.url === "/bundle.js") { response.end([`e.loadAsync("/_expo/static/js/web/${CHUNK}");`, ...appPart].join("\n")); return; }
       if (request.url === `/_expo/static/js/web/${CHUNK}`) { response.end(mermaidPart); return; }
-      response.setHeader("Content-Type", "text/html"); response.end(html);
+      response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(html);
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const result = await promisify(execFile)(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", `--user-data-dir=${join(temp, "chrome")}`, "--dump-dom", `http://127.0.0.1:${server.address().port}`], { encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
@@ -552,7 +562,7 @@ __d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{v
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.errors, []);
     for (const [check, passed] of Object.entries(report.checks)) assert.equal(passed, true, check);
-    assert.equal(Object.keys(report.checks).length, 74);
+    assert.equal(Object.keys(report.checks).length, 75);
   } finally {
     server?.closeAllConnections(); server?.close();
     // Chrome's helpers may still write to the profile after a timeout kills it; without retries that error hid the timeout.

@@ -16,9 +16,10 @@ const UI = "var(--fontFamily-ui, system-ui, sans-serif)";
 // a ring), the strongest at :root[data-cp-rt-inline] [reply] .enrm-text code.
 // Off in the dashboard (File paths as links): the root's data-cp-rt-filelinks="off" leaves the paths as Paseo draws them.
 const CHIP = ":root:not([data-cp-rt-filelinks]) body :is(code, a)[data-cp-file][data-cp-ft][data-cp-file-src]";
-// No gap: Paseo's own text, shrunk to nothing, sits between the name and the folder and would take one.
+// No gap: Paseo's own text, shrunk to nothing, sits between the name and the folder and would take one;
+// line-height: 0 keeps that hidden text from inheriting a fixed pixel line-height (e.g. Paseo's native 26px) and dropping the icon.
 const CSS = `
-${CHIP} { display: inline-flex !important; align-items: baseline; margin: 0 1px; padding: 3px 0 3px 18px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--cp-ft-img) no-repeat 0 center / 14px 14px !important; font-size: 0 !important; text-decoration: none !important; white-space: nowrap; cursor: pointer; }
+${CHIP} { display: inline-flex !important; align-items: baseline; margin: 0 1px; padding: 3px 0 3px 18px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--cp-ft-img) no-repeat 0 center / 14px 14px !important; font-size: 0 !important; line-height: 0 !important; text-decoration: none !important; white-space: nowrap; cursor: pointer; }
 /* The name reads as a link (Paseo's link color, underlined on hover), in the reply's own size; folder and lines follow, muted. */
 /* Trimmed to the cap height, so the icon (centered on the chip) centers on the capitals whatever the font's ascent; the chip's
    baseline is the name's, so the name still sits on the line. */
